@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1c1412);--ink:light-dark(#231512,#f5ebe6);--dim:light-dark(#6b5650,#bfa9a1);--line:light-dark(#e3d5cf,#443430);--band:light-dark(#7a2e22,#4a1b14);--soft:light-dark(#f8eeea,#2a1f1c);--go:light-dark(#1553c4,#7fb0ff);
---best:light-dark(#0b7a6b,#4fd1bd);--great:light-dark(#2b6cb0,#7fb8f0);--good:light-dark(#6b5650,#bfa9a1);--inacc:light-dark(#8f6400,#f0c04a);--mist:light-dark(#b84a00,#ff9a52);--blun:light-dark(#c01530,#ff7487)}
+--best:light-dark(#0b7a6b,#4fd1bd);--great:light-dark(#2b6cb0,#7fb8f0);--good:light-dark(#4f6a24,#a9c972);--inacc:light-dark(#8f6400,#f0c04a);--mist:light-dark(#b84a00,#ff9a52);--blun:light-dark(#c01530,#ff7487)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
@@ -192,10 +192,10 @@ main{max-width:1160px;margin:auto;padding:16px;display:grid;gap:20px;grid-templa
 #nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
 #nav .wide{grid-column:span 2}
 #tell{background:var(--soft);padding:14px 16px;border-radius:6px;display:grid;gap:6px;min-height:150px;align-content:start}
-#tell b{font-weight:700}#tell summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--go);font-weight:500}#tell button{justify-self:start}
+.ic{width:20px;height:20px;vertical-align:-4px;margin-inline-end:6px}#moves .ic{margin:0 0 0 6px}#tell b{font-weight:700}#tell summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--go);font-weight:500}#tell button{justify-self:start}
 #side{display:grid;gap:20px;align-content:start}
 @media(min-width:860px){main{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px}#left{position:sticky;top:12px;align-self:start;max-width:calc(100vh - 170px);width:100%;justify-self:end}}
-@media(max-width:859px){main{padding:8px 12px 124px;gap:12px}#left{width:100%;max-width:max(260px,calc(100svh - 270px));margin-inline:auto}
+@media(max-width:859px){main{padding:8px 12px 124px;gap:12px}#left{width:100%;max-width:max(240px,calc(100svh - 270px));margin-inline:auto}
   #nav{position:fixed;inset-inline:0;bottom:0;z-index:2;margin:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}footer{padding-bottom:130px}main{padding-bottom:16px}}
 @media(max-width:859px) and (orientation:landscape){#nav{grid-template-columns:repeat(8,1fr)}}
 button{touch-action:manipulation}
@@ -3743,7 +3743,15 @@ chess.js/dist/esm/chess.js:
 <script>
 {
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
-const K={best:['Tốt nhất',''],great:['Rất tốt',''],good:['Tốt',''],inacc:['Thiếu chính xác','?!'],mist:['Sai lầm','?'],blun:['Sai nghiêm trọng','??']};
+const K={best:'Tốt nhất',great:'Rất tốt',good:'Tốt',inacc:'Thiếu chính xác',mist:'Sai lầm',blun:'Sai nghiêm trọng'};
+const mark=t=>`<text y="4.2" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${t}</text>`;
+const ICON={   // vẽ trong vòng tròn bán kính 10, tâm (0,0)
+  best:['#0b7a6b','<path fill="#fff" d="M0-7 2-2.4 7-2 3.2 1.4 4.4 6.4 0 3.7-4.4 6.4-3.2 1.4-7-2-2-2.4Z"/>'],
+  great:['#2b6cb0','<path fill="#fff" d="M-6-.5h2.6V6H-6ZM-2.4 5.2V-.6L.4-6.4C2-6.4 2.4-5 2-3.6L1.5-1.6H5.2C6.4-1.6 6.8-.6 6.5.4L5.2 4.8C5 5.6 4.4 6 3.6 6H-.8Z"/>'],
+  good:['#5d7a2e','<path fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M-4.6.4-1.4 3.6 4.8-3.4"/>'],
+  inacc:['#a87400',mark('?!')],mist:['#c85a08',mark('?')],blun:['#c01530',mark('??')]};
+const disc=k=>`<circle r="10" fill="${ICON[k][0]}" stroke="#fff" stroke-width="1.2"/>${ICON[k][1]}`;
+const icon=(k,label)=>`<svg class="ic" viewBox="-11 -11 22 22" ${label?`role="img" aria-label="${K[k]}"`:'aria-hidden="true"'}>${disc(k)}</svg>`;
 const BAD=['inacc','mist','blun'], PIECE={p:'Tốt',n:'Mã',b:'Tượng',r:'Xe',q:'Hậu'};
 const SAMPLE='[White "Paul Morphy"]\n[Black "Công tước Karl và Bá tước Isouard"]\n[Result "1-0"]\n\n1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0';
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
@@ -3842,8 +3850,7 @@ function board(){
   const b=m&&G.ev[ply-1]?.best;
   if(c&&c.k!=='best'&&b){ const [x1,y1]=xy(b.slice(0,2)).map(v=>v*40+20),[x2,y2]=xy(b.slice(2,4)).map(v=>v*40+20),L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L,ex=x2-ux*13,ey=y2-uy*13;
     s+=`<g fill="#1553c4" stroke="#1553c4" opacity=".8"><line x1="${x1+ux*8}" y1="${y1+uy*8}" x2="${ex}" y2="${ey}" stroke-width="6"/><path stroke="none" d="M${x2} ${y2}L${ex-uy*9} ${ey+ux*9}L${ex+uy*9} ${ey-ux*9}Z"/></g>`; }
-  if(c&&K[c.k][1]){ const [x,y]=xy(m.to), col={inacc:'#8f6400',mist:'#b84a00',blun:'#c01530'}[c.k], cx=Math.min(x*40+35,311), cy=Math.max(y*40+5,9);
-    s+=`<circle cx="${cx}" cy="${cy}" r="8.5" fill="${col}" stroke="#fff"/><text x="${cx}" y="${cy+3.6}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${K[c.k][1]}</text>`; }
+  if(c){ const [x,y]=xy(m.to); s+=`<g transform="translate(${Math.min(x*40+36,310)} ${Math.max(y*40+4,10)}) scale(.9)">${disc(c.k)}</g>`; }
   $('board').innerHTML=s; $('board').setAttribute('aria-label',alt?`Thế cờ nếu đi ${m.san}`:m?`Thế cờ sau ${name(ply-1)}`:'Thế cờ ban đầu');
   const e=G.ev[alt?ply-1:ply]; $('score').textContent=num(e); const i=$('bar').firstChild; i.style.height=(e?e.mate!=null?(e.cp>0?100:0):win(e):50)+'%'; i.style.top=flip?0:'auto'; i.style.bottom=flip?'auto':0;
   const pn=k=>`${G.head[k]||'?'}${G.head[k+'Elo']&&G.head[k+'Elo']!=='?'?` (${G.head[k+'Elo']})`:''}`;
@@ -3919,15 +3926,15 @@ function explain(){
     if(r&&stops(m.before,b.best,r)) g.good.push(`ngăn đối thủ đi ${r.san}`);
     p.push(`<b>${bad?'Nên đi':'Máy thích hơn'} ${esc(g.m.san)}:</b> ${esc(list(g.good))}. Biến: ${esc(line(m.before,b.pv))}`);
   }
-  return `<h2>${esc(name(i))} <span style="color:var(--${c.k})">${K[c.k][0]}</span></h2>`+p.map(x=>`<p>${x}</p>`).join('')+(c.k==='best'?'':`<button id="peek">${peek?'Quay lại nước đã đi':'Xem nước nên đi trên bàn cờ'}</button>`)+hint();
+  return `<h2>${icon(c.k)}${esc(name(i))} <span style="color:var(--${c.k})">${K[c.k]}</span></h2>`+p.map(x=>`<p>${x}</p>`).join('')+(c.k==='best'?'':`<button id="peek">${peek?'Quay lại nước đã đi':'Xem nước nên đi trên bàn cờ'}</button>`)+hint();
 }
 let shown=''; function tell(){ const h=explain(); if(h!==shown) $('tell').innerHTML=shown=h; }   // không vẽ lại khi giữ nguyên, để gợi ý đang mở không bị đóng
 function buildMoves(){ let s='',n=''; G.mv.forEach((m,i)=>{ const no=m.before.split(' ')[5]; if(no!==n){ s+=`<span>${esc(no)}.</span>`+(m.color==='b'?'<span>…</span>':''); n=no; } s+=`<button data-i="${i+1}">${esc(m.san)}</button>`; }); $('moves').innerHTML=s; }
 function draw(){
   board(); tell();
-  for(const b of $('moves').querySelectorAll('button')){ const i=+b.dataset.i,c=G.cls[i-1]; b.setAttribute('aria-current',i===ply); b.textContent=G.mv[i-1].san+(c?' '+K[c.k][1]:''); b.style.color=c&&BAD.includes(c.k)?`var(--${c.k})`:''; if(i===ply){ const M=$('moves'); if(b.offsetTop<M.scrollTop||b.offsetTop+40>M.scrollTop+M.clientHeight) M.scrollTop=b.offsetTop-M.clientHeight/2; } }
+  for(const b of $('moves').querySelectorAll('button')){ const i=+b.dataset.i,c=G.cls[i-1]; b.setAttribute('aria-current',i===ply); b.innerHTML=esc(G.mv[i-1].san)+(c?icon(c.k,true):''); b.style.color=c&&BAD.includes(c.k)?`var(--${c.k})`:''; if(i===ply){ const M=$('moves'); if(b.offsetTop<M.scrollTop||b.offsetTop+40>M.scrollTop+M.clientHeight) M.scrollTop=b.offsetTop-M.clientHeight/2; } }
   const cnt=(k,col)=>G.cls.filter((c,i)=>c?.k===k&&G.mv[i].color===col).length, full=G.cls.filter(Boolean).length===G.mv.length, A=col=>{ const v=full?accuracy(G.ev,G.mv,col):null; return v==null?'…':v.toFixed(1); };
-  $('sum').innerHTML=`<tr><th></th><th>${esc(G.head.White||'Trắng')}</th><th>${esc(G.head.Black||'Đen')}</th></tr><tr class="acc"><td>Độ chính xác</td><td>${A('w')}</td><td>${A('b')}</td></tr>`+Object.entries(K).map(([k,v])=>`<tr><td style="color:var(--${k})">${v[0]} ${v[1]}</td><td>${cnt(k,'w')}</td><td>${cnt(k,'b')}</td></tr>`).join('');
+  $('sum').innerHTML=`<tr><th></th><th>${esc(G.head.White||'Trắng')}</th><th>${esc(G.head.Black||'Đen')}</th></tr><tr class="acc"><td>Độ chính xác</td><td>${A('w')}</td><td>${A('b')}</td></tr>`+Object.entries(K).map(([k,v])=>`<tr><td style="color:var(--${k})">${icon(k)}${v}</td><td>${cnt(k,'w')}</td><td>${cnt(k,'b')}</td></tr>`).join('');
   $('first').disabled=$('prev').disabled=!ply; $('next').disabled=$('last').disabled=ply===G.mv.length; $('err').disabled=!G.cls.some(c=>c&&BAD.includes(c.k)); chart();
 }
 function chart(){ if(!G) return; const S=$('chart'),w=S.clientWidth,h=120,X=i=>i/G.mv.length*w,Y=e=>h-win(e)/100*h, pts=[]; G.ev.forEach((e,i)=>e&&pts.push([X(i),Y(e)]));

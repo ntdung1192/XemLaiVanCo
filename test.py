@@ -31,7 +31,7 @@ with sync_playwright() as p:
     for i in range(7):
         pg.click('#next')
         if i>=4: print('--',pg.inner_text('#tell'),'|',pg.inner_text('#score'))
-    assert '3... Nf6 Sai nghiêm trọng' in pg.inner_text('#moves') or '??' in pg.inner_text('#moves')
+    assert pg.locator('#moves svg.ic').count()==7 and pg.locator('#moves [aria-label="Sai nghiêm trọng"]').count()==1
     pg.reload(); assert pg.is_hidden('#prog'); print('restored',pg.inner_text('#pTop'))
     pg.screenshot(path='/tmp/m0.png'); pg.click('#again'); pg.click('#pbox summary'); pg.fill('#pgn','rác'); pg.click('#pform button'); print(pg.inner_text('#msg'))
     pg.reload()
