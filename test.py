@@ -37,7 +37,19 @@ with sync_playwright() as p:
     pg.reload()
     for i in range(6): pg.click('#next')
     x=pg.inner_text('#tell'); assert 'Nước này:' in x and 'Nên đi' in x and 'Vì sao chưa tốt' in x,x
-    before=pg.inner_html('#board'); pg.click('#peek'); assert pg.inner_html('#board')!=before; pg.click('#peek'); assert pg.inner_html('#board')==before
+    # hiệu ứng: đi tới, đi lùi, ăn quân, nhập thành, bắt Tốt qua đường
+    pg.click('#again'); pg.evaluate("document.getElementById('pbox').open=true"); pg.fill('#pgn','1. e4 Nf6 2. e5 d5 3. exd6 e5 4. Nf3 Nc6 5. Bc4 Bxd6 6. O-O O-O'); pg.click('#pform button'); pg.wait_for_selector('#prog',state='hidden',timeout=60000)
+    moving="[...document.querySelectorAll('#men use')].filter(e=>e.getAnimations().length).length"; seen=[]
+    for i in range(12): seen.append(pg.evaluate(f"(()=>{{document.getElementById('next').click();return {moving}}})()")); pg.wait_for_timeout(260)
+    assert seen==[1,1,1,1,2,1,1,1,1,2,2,2],seen
+    assert pg.evaluate("document.querySelectorAll('#men use').length")==30   # quân bị ăn đã biến mất
+    assert pg.evaluate(f"(()=>{{document.getElementById('prev').click();return {moving}}})()")==2
+    pg.click('#moves button[data-i="3"]'); r=pg.evaluate("(()=>{const b=document.getElementById('board').getBoundingClientRect();return [b.top,b.bottom,innerHeight]})()"); assert r[0]>=0 and r[1]<=r[2],r   # bấm nước đi thì quay về bàn cờ
+    pg.wait_for_timeout(300); pg.evaluate('scrollTo(0,0)')
+    pg.click('#again'); pg.evaluate("document.getElementById('pbox').open=true"); pg.fill('#pgn',PGN); pg.click('#pform button'); pg.wait_for_selector('#prog',state='hidden',timeout=60000)
+    for i in range(6): pg.click('#next')
+    pg.wait_for_timeout(300)
+    before=pg.inner_html('#board'); key="[...document.querySelectorAll('#men use')].map(e=>e.dataset.sq+e.getAttribute('href')).sort().join()"; b0=pg.evaluate(key); pg.click('#peek'); assert pg.evaluate(key)!=b0; pg.click('#peek'); assert pg.evaluate(key)==b0
     pg.click('#tell > details > summary'); pg.click('#tell details details summary'); assert 'Qxf7#' in pg.inner_text('#tell details details'); pg.screenshot(path='/tmp/m2.png',full_page=True)
     pg.click('#next'); assert 'chiếu hết' in pg.inner_text('#tell')
     pg.screenshot(path='/tmp/m3.png')

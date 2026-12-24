@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Công cụ xem lại và đánh giá ván cờ vua từ chess.com. Dán PGN hoặc nhập username, Stockfish chấm từng nước, tính độ chính xác, chỉ ra lỗi và nước nên đi. Có bàn cờ, thanh lợi thế, biểu đồ và danh sách nước. Chess game review, analysis board.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1c1412);--ink:light-dark(#231512,#f5ebe6);--dim:light-dark(#6b5650,#bfa9a1);--line:light-dark(#e3d5cf,#443430);--band:light-dark(#7a2e22,#4a1b14);--soft:light-dark(#f8eeea,#2a1f1c);--go:light-dark(#1553c4,#7fb0ff);
+:root{color-scheme:light dark;--bg:light-dark(#fff,#262522);--ink:light-dark(#22241f,#f1f1ec);--dim:light-dark(#5f645a,#b3b5ab);--line:light-dark(#d9ddd2,#45443f);--band:light-dark(#3f6b2a,#2c4a1e);--soft:light-dark(#f1f5ec,#32312d);--go:light-dark(#3a6b22,#9ccc65);
 --best:light-dark(#0b7a6b,#4fd1bd);--great:light-dark(#2b6cb0,#7fb8f0);--good:light-dark(#4f6a24,#a9c972);--inacc:light-dark(#8f6400,#f0c04a);--mist:light-dark(#b84a00,#ff9a52);--blun:light-dark(#c01530,#ff7487)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -28,7 +28,7 @@ header>div{max-width:1160px;margin:auto;display:grid;gap:12px}
 h1{font-size:clamp(26px,5vw,36px);line-height:1.1}
 header input,header textarea,header select{background:var(--bg);color:var(--ink);width:100%}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 130px}.row>.main{flex:0 1 auto}
-header summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500;text-decoration:underline}
+header .main,header .main:hover{background:#fff;color:#2c4a1e;border-color:#fff}header summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500;text-decoration:underline}
 textarea{resize:vertical;font-size:16px}
 #games{display:grid;gap:4px;max-height:300px;overflow-y:auto}
 #games button{display:flex;justify-content:space-between;gap:12px;text-align:left;color:var(--ink)}
@@ -52,7 +52,7 @@ header:not(.mini) #again,.mini #uform,.mini #month,.mini #games,.mini #pbox,.min
 main{max-width:1160px;margin:auto;padding:16px;display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
 .pl{display:flex;justify-content:space-between;gap:8px;padding:4px 0 4px 26px;font-weight:500}
 .bd{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px}
-#bar{background:#3a2a26;border-radius:3px;overflow:hidden;position:relative;border:1px solid var(--line)}
+#bar{background:#403e39;border-radius:3px;overflow:hidden;position:relative;border:1px solid var(--line)}
 #bar i{position:absolute;inset-inline:0;background:#fff;transition:height .2s}
 #board{width:100%;height:auto;aspect-ratio:1;display:block;border-radius:4px}
 #nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
@@ -65,7 +65,7 @@ main{max-width:1160px;margin:auto;padding:16px;display:grid;gap:20px;grid-templa
   #nav{position:fixed;inset-inline:0;bottom:0;z-index:2;margin:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}footer{padding-bottom:130px}main{padding-bottom:16px}}
 @media(max-width:859px) and (orientation:landscape){#nav{grid-template-columns:repeat(8,1fr)}}
 button{touch-action:manipulation}
-#chart{width:100%;height:120px;display:block;background:#3a2a26;border-radius:4px;cursor:pointer}
+#chart{width:100%;height:120px;display:block;background:#403e39;border-radius:4px;cursor:pointer}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;font-weight:500}td:first-child,th:first-child{text-align:left}
 .acc td{font-size:26px;font-weight:700}.acc td:first-child{font-size:16px;font-weight:500}
@@ -199,18 +199,31 @@ $('depth').onchange=()=>{ store.set('cr-depth',$('depth').value); if(G) analyse(
 const num=e=>!e?'':e.mate===0?'Chiếu hết':e.mate?`M${Math.abs(e.mate)} cho ${e.mate>0?'Trắng':'Đen'}`:(e.cp>0?'+':'')+(e.cp/100).toFixed(1);
 const xy=s=>{ const f=s.charCodeAt(0)-97,r=8-s[1]; return flip?[7-f,7-r]:[f,r]; };
 function line(fen,pv,n=6){ const c=new Chess(fen), out=[]; for(const u of pv.slice(0,n)){ try{ const no=c.moveNumber(), t=c.turn(), m=c.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]}); out.push((t==='w'?no+'. ':out.length?'':no+'... ')+m.san); }catch{ break; } } return out.join(' '); }
+let drawn='', anim=null; const calm=matchMedia('(prefers-reduced-motion:reduce)');
+function slide(m,back){
+  if(calm.matches) return; const men=$('men'), t={duration:200,easing:'ease-in-out'}, rk=m.from[1];
+  for(const [a,b] of [[m.from,m.to],...(m.san.startsWith('O-O-O')?[['a'+rk,'d'+rk]]:m.san.startsWith('O-O')?[['h'+rk,'f'+rk]]:[])]){
+    const [end,start]=back?[a,b]:[b,a], el=men.querySelector(`[data-sq="${end}"]`), [x1,y1]=xy(start), [x2,y2]=xy(end); men.append(el);
+    el.animate([{transform:`translate(${(x1-x2)*40}px,${(y1-y2)*40}px)`},{transform:'translate(0,0)'}],t); }
+  if(m.captured&&!back){   // giữ quân bị ăn trên bàn tới khi quân ăn chạm ô
+    const [x,y]=xy(m.flags.includes('e')?m.to[0]+m.from[1]:m.to), g=document.createElementNS('http://www.w3.org/2000/svg','use');
+    g.setAttribute('href','#'+(m.color==='w'?'b':'w')+m.captured); g.setAttribute('x',x*40); g.setAttribute('y',y*40); men.prepend(g);
+    g.animate([{opacity:1},{opacity:1,offset:.7},{opacity:0}],t).onfinish=()=>g.remove(); }
+  $('marks').animate([{opacity:0},{opacity:1}],{duration:120,delay:180,fill:'backwards'}); }
 function board(){
-  const alt=peek&&new Chess(G.fens[ply-1]), m=alt?alt.move(mk(G.ev[ply-1].best)):G.mv[ply-1], c=alt?null:G.cls[ply-1], pos=(alt||new Chess(G.fens[ply])).board(); let s='';
-  for(let y=0;y<8;y++)for(let x=0;x<8;x++){ const f=flip?7-x:x,r=flip?7-y:y,sq=String.fromCharCode(97+f)+(8-r),hit=m&&(sq===m.from||sq===m.to),dark=(x+y)%2,p=pos[r][f],t=dark?'#f3dfcb':'#a45745';
-    s+=`<rect x="${x*40}" y="${y*40}" width="40" height="40" fill="${hit?(dark?'#c99a3a':'#efcf74'):(dark?'#a45745':'#f3dfcb')}"/>`;
+  const alt=peek&&new Chess(G.fens[ply-1]), m=alt?alt.move(mk(G.ev[ply-1].best)):G.mv[ply-1], c=alt?null:G.cls[ply-1], pos=(alt||new Chess(G.fens[ply])).board(); let s='', men='';
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){ const f=flip?7-x:x,r=flip?7-y:y,sq=String.fromCharCode(97+f)+(8-r),hit=m&&(sq===m.from||sq===m.to),dark=(x+y)%2,p=pos[r][f],t=dark?'#eeeed6':'#5c7d40';
+    s+=`<rect x="${x*40}" y="${y*40}" width="40" height="40" fill="${hit?(dark?'#b8c63f':'#f2ee7e'):(dark?'#6f9150':'#eeeed6')}"/>`;
     if(x===0)s+=`<text x="2" y="${y*40+9}" font-size="8" font-weight="700" fill="${t}">${8-r}</text>`;
     if(y===7)s+=`<text x="${x*40+33}" y="317" font-size="8" font-weight="700" fill="${t}">${'abcdefgh'[f]}</text>`;
-    if(p)s+=`<use href="#${p.color+p.type}" x="${x*40}" y="${y*40}"/>`; }
+    if(p)men+=`<use href="#${p.color+p.type}" data-sq="${sq}" x="${x*40}" y="${y*40}"/>`; }
+  s+=`<g id="men">${men}</g><g id="marks">`;
   const b=m&&G.ev[ply-1]?.best;
   if(c&&c.k!=='best'&&b){ const [x1,y1]=xy(b.slice(0,2)).map(v=>v*40+20),[x2,y2]=xy(b.slice(2,4)).map(v=>v*40+20),L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L,ex=x2-ux*13,ey=y2-uy*13;
     s+=`<g fill="#1553c4" stroke="#1553c4" opacity=".8"><line x1="${x1+ux*8}" y1="${y1+uy*8}" x2="${ex}" y2="${ey}" stroke-width="6"/><path stroke="none" d="M${x2} ${y2}L${ex-uy*9} ${ey+ux*9}L${ex+uy*9} ${ey-ux*9}Z"/></g>`; }
   if(c){ const [x,y]=xy(m.to); s+=`<g transform="translate(${Math.min(x*40+36,310)} ${Math.max(y*40+4,10)}) scale(.9)">${disc(c.k)}</g>`; }
-  $('board').innerHTML=s; $('board').setAttribute('aria-label',alt?`Thế cờ nếu đi ${m.san}`:m?`Thế cờ sau ${name(ply-1)}`:'Thế cờ ban đầu');
+  s+='</g>'; if(s!==drawn) $('board').innerHTML=drawn=s;   // giữ nguyên khi không đổi, để máy đang phân tích không cắt ngang hiệu ứng
+  if(anim){ slide(anim.m||m,anim.back); anim=null; } $('board').setAttribute('aria-label',alt?`Thế cờ nếu đi ${m.san}`:m?`Thế cờ sau ${name(ply-1)}`:'Thế cờ ban đầu');
   const e=G.ev[alt?ply-1:ply]; $('score').textContent=num(e); const i=$('bar').firstChild; i.style.height=(e?e.mate!=null?(e.cp>0?100:0):win(e):50)+'%'; i.style.top=flip?0:'auto'; i.style.bottom=flip?'auto':0;
   const pn=k=>`${G.head[k]||'?'}${G.head[k+'Elo']&&G.head[k+'Elo']!=='?'?` (${G.head[k+'Elo']})`:''}`;
   $('pTop').textContent=pn(flip?'White':'Black'); $('pBot').textContent=pn(flip?'Black':'White');
@@ -297,16 +310,17 @@ function draw(){
   $('first').disabled=$('prev').disabled=!ply; $('next').disabled=$('last').disabled=ply===G.mv.length; $('err').disabled=!G.cls.some(c=>c&&BAD.includes(c.k)); chart();
 }
 function chart(){ if(!G) return; const S=$('chart'),w=S.clientWidth,h=120,X=i=>i/G.mv.length*w,Y=e=>h-win(e)/100*h, pts=[]; G.ev.forEach((e,i)=>e&&pts.push([X(i),Y(e)]));
-  S.innerHTML=(pts.length>1?`<path fill="#fff" d="M${pts[0][0]} ${h}L${pts.map(p=>p.join(' ')).join('L')}L${pts.at(-1)[0]} ${h}Z"/>`:'')+`<line x2="${w}" y1="60" y2="60" stroke="#a45745" stroke-dasharray="4 4"/>`+
+  S.innerHTML=(pts.length>1?`<path fill="#fff" d="M${pts[0][0]} ${h}L${pts.map(p=>p.join(' ')).join('L')}L${pts.at(-1)[0]} ${h}Z"/>`:'')+`<line x2="${w}" y1="60" y2="60" stroke="#8a9a7c" stroke-dasharray="4 4"/>`+
    G.cls.map((c,i)=>c&&(c.k==='mist'||c.k==='blun')?`<circle cx="${clamp(X(i+1),5,w-5)}" cy="${clamp(Y(G.ev[i+1]),5,h-5)}" r="4.5" fill="${c.k==='blun'?'#d81e3f':'#e0690f'}" stroke="#fff"/>`:'').join('')+`<line x1="${X(ply)}" x2="${X(ply)}" y2="${h}" stroke="#3b82f6" stroke-width="2"/>`; }
-const go=i=>{ if(G){ ply=clamp(i,0,G.mv.length); peek=false; draw(); } };
-$('tell').onclick=e=>{ if(e.target.id==='peek'){ peek=!peek; draw(); $('peek').focus(); } };
+const go=i=>{ if(G){ const was=ply; ply=clamp(i,0,G.mv.length); anim=ply===was-1?{m:G.mv[ply],back:true}:ply&&ply!==was?{m:G.mv[ply-1]}:null; peek=false; draw(); } };
+$('tell').onclick=e=>{ if(e.target.id==='peek'){ peek=!peek; anim={}; draw(); $('peek').focus(); } };
 $('first').onclick=()=>go(0); $('prev').onclick=()=>go(ply-1); $('next').onclick=()=>go(ply+1); $('last').onclick=()=>go(1e9);
 $('again').onclick=()=>$('head').classList.remove('mini');
 $('flip').onclick=()=>{ flip=!flip; draw(); };
 $('err').onclick=()=>{ const hit=i=>G.cls[i]&&BAD.includes(G.cls[i].k), n=G.mv.length; for(let d=0;d<n;d++){ const i=(ply+d)%n; if(hit(i)) return go(i+1); } };
-$('moves').onclick=e=>{ const b=e.target.closest('button'); if(b) go(+b.dataset.i); };
-$('chart').onclick=e=>{ const r=$('chart').getBoundingClientRect(); go(Math.round((e.clientX-r.left)/r.width*G.mv.length)); };
+const toBoard=()=>{ if(matchMedia('(max-width:859px)').matches) $('left').scrollIntoView(); };   // cuộn tức thì để còn kịp thấy quân di chuyển
+$('moves').onclick=e=>{ const b=e.target.closest('button'); if(b){ toBoard(); go(+b.dataset.i); } };
+$('chart').onclick=e=>{ const r=$('chart').getBoundingClientRect(); toBoard(); go(Math.round((e.clientX-r.left)/r.width*G.mv.length)); };
 addEventListener('keydown',e=>{ if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if(e.key==='ArrowLeft') go(ply-1); else if(e.key==='ArrowRight') go(ply+1); });
 const ro=new ResizeObserver(chart); ro.observe($('chart'));
 /* ---- Khởi động ---- */
