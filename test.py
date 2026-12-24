@@ -1,0 +1,48 @@
+import time
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+PGN='''[Event "Live Chess"]
+[White "alice"]
+[Black "bob"]
+[WhiteElo "800"]
+[BlackElo "812"]
+[Result "1-0"]
+
+1. e4 {[%clk 0:09:58]} 1... e5 {[%clk 0:09:55]} 2. Bc4 {[%clk 0:09:50]} 2... Nc6 {[%clk 0:09:50]} 3. Qh5 {[%clk 0:09:40]} 3... Nf6 {[%clk 0:09:30]} 4. Qxf7# {[%clk 0:09:30]} 1-0'''
+with sync_playwright() as p:
+    b=p.chromium.launch(); pg=b.new_page(viewport={'width':390,'height':844}); errs=[]
+    pg.on('pageerror',lambda e:errs.append(str(e)))
+    H={'access-control-allow-origin':'*'}
+    game=lambda r:{'rules':r,'pgn':PGN,'end_time':1766600000,'white':{'username':'alice','rating':800,'result':'win'},'black':{'username':'<b>bob','rating':812,'result':'checkmated'}}
+    def api(rt):
+        u=rt.request.url
+        if 'nobody' in u: return rt.fulfill(status=404,json={},headers=H)
+        if u.endswith('archives'): return rt.fulfill(json={'archives':['https://api.chess.com/pub/player/bob/games/2026/11','https://api.chess.com/pub/player/bob/games/2026/12']},headers=H)
+        rt.fulfill(json={'games':[game('chess'),game('chess960')]},headers=H)
+    pg.route('https://api.chess.com/**',api); pg.route('https://fonts.*/**',lambda r:r.abort())
+    pg.goto(Path('index.html').resolve().as_uri()); t=time.time()
+    pg.wait_for_selector('#prog',state='hidden',timeout=120000); print('sample',round(time.time()-t,1),'s'); print(pg.inner_text('#sum'))
+    pg.click('#err'); print(pg.inner_text('#tell')); pg.screenshot(path='/tmp/m1.png',full_page=True)
+    pg.set_viewport_size({'width':1280,'height':800}); pg.screenshot(path='/tmp/d1.png')
+    pg.set_viewport_size({'width':390,'height':844})
+    pg.fill('#user','nobody'); pg.click('#uform button'); pg.wait_for_timeout(300); print(pg.inner_text('#msg'))
+    pg.fill('#user','bob' ); pg.click('#uform button'); pg.wait_for_selector('#games button'); print(pg.inner_text('#games'),pg.inner_text('#month'))
+    pg.click('#games button'); pg.wait_for_selector('#prog',state='hidden',timeout=60000); print(pg.inner_text('#sum'))
+    for i in range(7):
+        pg.click('#next')
+        if i>=4: print('--',pg.inner_text('#tell'),'|',pg.inner_text('#score'))
+    assert '3... Nf6 Sai nghiêm trọng' in pg.inner_text('#moves') or '??' in pg.inner_text('#moves')
+    pg.reload(); assert pg.is_hidden('#prog'); print('restored',pg.inner_text('#pTop'))
+    pg.screenshot(path='/tmp/m0.png'); pg.click('#again'); pg.click('#pbox summary'); pg.fill('#pgn','rác'); pg.click('#pform button'); print(pg.inner_text('#msg'))
+    pg.reload()
+    for i in range(6): pg.click('#next')
+    x=pg.inner_text('#tell'); assert 'Nước này:' in x and 'Nên đi' in x and 'Vì sao chưa tốt' in x,x
+    before=pg.inner_html('#board'); pg.click('#peek'); assert pg.inner_html('#board')!=before; pg.click('#peek'); assert pg.inner_html('#board')==before
+    pg.click('#tell > details > summary'); pg.click('#tell details details summary'); assert 'Qxf7#' in pg.inner_text('#tell details details'); pg.screenshot(path='/tmp/m2.png',full_page=True)
+    pg.click('#next'); assert 'chiếu hết' in pg.inner_text('#tell')
+    pg.screenshot(path='/tmp/m3.png')
+    for w,h in [(320,568),(360,740),(390,844),(412,915),(768,1024),(844,390),(1280,800)]:
+        pg.set_viewport_size({'width':w,'height':h}); pg.evaluate('scrollTo(0,0)'); r=pg.evaluate("(()=>{const b=document.getElementById('board').getBoundingClientRect(),n=document.getElementById('nav').getBoundingClientRect();return [b.width,b.height,b.bottom,n.top,document.documentElement.scrollWidth].map(Math.round)})()")
+        print(w,h,r); assert abs(r[0]-r[1])<=1 and r[4]<=w
+        pg.screenshot(path=f'/tmp/s{w}.png')
+    print('overflow',pg.evaluate('document.documentElement.scrollWidth'),'errs',errs); b.close()
