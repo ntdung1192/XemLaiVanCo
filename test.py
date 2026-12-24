@@ -1,6 +1,8 @@
 import time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+# bản sao có thêm cửa T(...) để kiểm tra biến bên trong
+SRC=Path('/tmp/xlvc-test.html'); SRC.write_text(Path('index.html').read_text().replace('/* ---- Khởi động ---- */','window.T=x=>eval(x);'))
 PGN='''[Event "Live Chess"]
 [White "alice"]
 [Black "bob"]
@@ -20,7 +22,7 @@ with sync_playwright() as p:
         if u.endswith('archives'): return rt.fulfill(json={'archives':['https://api.chess.com/pub/player/bob/games/2026/11','https://api.chess.com/pub/player/bob/games/2026/12']},headers=H)
         rt.fulfill(json={'games':[game('chess'),game('chess960')]},headers=H)
     pg.route('https://api.chess.com/**',api); pg.route('https://fonts.*/**',lambda r:r.abort())
-    pg.goto(Path('index.html').resolve().as_uri()); t=time.time()
+    pg.goto(SRC.as_uri()); t=time.time()
     pg.wait_for_selector('#prog',state='hidden',timeout=120000); print('sample',round(time.time()-t,1),'s'); print(pg.inner_text('#sum'))
     pg.click('#err'); print(pg.inner_text('#tell')); pg.screenshot(path='/tmp/m1.png',full_page=True)
     pg.set_viewport_size({'width':1280,'height':800}); pg.screenshot(path='/tmp/d1.png')
@@ -44,6 +46,23 @@ with sync_playwright() as p:
     assert seen==[1,1,1,1,2,1,1,1,1,2,2,2],seen
     assert pg.evaluate("document.querySelectorAll('#men use').length")==30   # quân bị ăn đã biến mất
     assert pg.evaluate(f"(()=>{{document.getElementById('prev').click();return {moving}}})()")==2
+    # thử nước khác: chạm, kéo, chấm điểm, quay lại, phong cấp
+    T=lambda x: pg.evaluate('x=>window.T(x)',x)
+    def pt(q): 
+        r=pg.evaluate("(()=>{const r=document.getElementById('board').getBoundingClientRect();return [r.left,r.top,r.width/8]})()"); fl=T("flip"); x,y=ord(q[0])-97,8-int(q[1]); x,y=(7-x,7-y) if fl else (x,y); return r[0]+(x+.5)*r[2],r[1]+(y+.5)*r[2]
+    tap=lambda q: pg.mouse.click(*pt(q))
+    def dragp(a,b): pg.mouse.move(*pt(a)); pg.mouse.down(); pg.mouse.move(*pt(b),steps=6); pg.mouse.up()
+    ok=lambda n: pg.wait_for_function(f"T('!!G.cls[{n-1}]&&ply==={n}')",timeout=30000)
+    T('scrollTo(0,0);go(2)'); pg.wait_for_timeout(300); keep=T("[G.mv.length,ply,JSON.stringify(G.ev)]"); old=T("G.mv.length")
+    tap('e4'); assert pg.locator('#dots circle').count()==1; tap('e4'); assert pg.locator('#dots circle').count()==0
+    tap('b1'); tap('b5'); assert T('main===null')          # nước sai luật thì bỏ qua
+    tap('b1'); tap('c3'); ok(3); assert 'Đang thử' in pg.inner_text('#tell') and 'Nước này:' in pg.inner_text('#tell'); assert pg.inner_text('#err')=='Quay lại ván'
+    dragp('d7','d5'); ok(4); assert pg.locator('#moves .mine').count()==2; pg.screenshot(path='/tmp/try.png')
+    pg.click('#prev'); pg.wait_for_timeout(250); tap('e7'); tap('e5'); ok(4); assert T("G.mv.map(m=>m.san).join(' ')")=='e4 Nf6 Nc3 e5'
+    pg.click('#err'); assert T("[G.mv.length,ply,JSON.stringify(G.ev)]")==keep and pg.inner_text('#err')=='Lỗi kế tiếp'
+    tap('e4'); tap('e5'); assert T('main===null&&ply===3')      # đúng nước trong ván thì đi tiếp trong ván
+    T("load('[SetUp \"1\"]\\n[FEN \"8/P6k/8/8/8/8/8/K7 w - - 0 1\"]\\n\\n1. Kb2 Kg6 *')"); pg.wait_for_selector('#prog',state='hidden',timeout=60000); tap('a7'); tap('a8'); pg.click('#promo [data-p=r]'); ok(1); assert T("G.mv[0].san")=='a8=R'
+    T("load('1. e4 Nf6 2. e5 d5')"); pg.wait_for_selector('#prog',state='hidden',timeout=60000)
     pg.click('#moves button[data-i="3"]'); r=pg.evaluate("(()=>{const b=document.getElementById('board').getBoundingClientRect();return [b.top,b.bottom,innerHeight]})()"); assert r[0]>=0 and r[1]<=r[2],r   # bấm nước đi thì quay về bàn cờ
     pg.wait_for_timeout(300); pg.evaluate('scrollTo(0,0)')
     pg.click('#again'); pg.evaluate("document.getElementById('pbox').open=true"); pg.fill('#pgn',PGN); pg.click('#pform button'); pg.wait_for_selector('#prog',state='hidden',timeout=60000)

@@ -188,6 +188,8 @@ main{max-width:1160px;margin:auto;padding:16px;display:grid;gap:20px;grid-templa
 .bd{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px}
 #bar{background:#403e39;border-radius:3px;overflow:hidden;position:relative;border:1px solid var(--line)}
 #bar i{position:absolute;inset-inline:0;background:#fff;transition:height .2s}
+.bd{position:relative}#promo{position:absolute;inset:0;display:flex;gap:6px;align-items:center;justify-content:center;background:#0008;border-radius:4px}#promo button{padding:4px;background:#eeeed6}
+#board .my{cursor:grab;touch-action:none}#board{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}.try{color:var(--dim);font-size:14px}#moves .mine{font-style:italic;text-decoration:underline;text-underline-offset:4px}
 #board{width:100%;height:auto;aspect-ratio:1;display:block;border-radius:4px}
 #nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
 #nav .wide{grid-column:span 2}
@@ -214,7 +216,7 @@ footer{max-width:1160px;margin:auto;padding:16px;font-size:13px;color:var(--dim)
 <main>
   <section id="left" aria-label="Bàn cờ">
     <div class="pl"><span id="pTop"></span><span id="score"></span></div>
-    <div class="bd"><div id="bar"><i></i></div><svg id="board" viewBox="0 0 320 320" role="img"></svg></div>
+    <div class="bd"><div id="bar"><i></i></div><svg id="board" viewBox="0 0 320 320" role="img"></svg><div id="promo" role="dialog" aria-label="Chọn quân phong cấp" hidden></div></div>
     <div class="pl"><span id="pBot"></span></div>
     <div id="nav">
       <button id="first" aria-label="Về đầu ván">⏮&#xFE0E;</button><button id="prev" aria-label="Nước trước">◀&#xFE0E;</button><button id="next" aria-label="Nước sau">▶&#xFE0E;</button><button id="last" aria-label="Đến cuối ván">⏭&#xFE0E;</button>
@@ -3785,24 +3787,40 @@ function ask(w,pos,depth,black){
       if(l.startsWith('bestmove')){ if(!last) return rej(Error('no score')); last.best=l.split(' ')[1]; res(last); } };
     w.postMessage(pos); w.postMessage('go depth '+depth); });
 }
+const newEngine=()=>{ const w=new Worker(engineURL); w.postMessage('setoption name Contempt value 0'); return w; };   // contempt mặc định làm lệch điểm về bên tới lượt
+async function evalPos(w,g,i,depth){ const c=new Chess(g.fens[i]);
+  return c.isCheckmate()?{cp:c.turn()==='w'?-10000:10000,mate:0,pv:[]}:c.isStalemate()||c.isInsufficientMaterial()?{cp:0,pv:[]}:
+    ask(w,`position fen ${g.start}`+(i?' moves '+g.mv.slice(0,i).map(m=>m.lan).join(' '):''),depth,c.turn()==='b'); }
+function put(g,i,e){ g.ev[i]=e; for(const j of [i-1,i]) if(g.mv[j]&&g.ev[j]&&g.ev[j+1]) g.cls[j]=classify(g.ev[j],g.ev[j+1],g.mv[j]); }
+const NOENGINE='Stockfish không chạy được trên trình duyệt này. Hãy thử Chrome hoặc Edge bản mới.';
 async function analyse(){
   const id=++run, g=G, depth=+$('depth').value; pool.forEach(w=>w.terminate()); pool=[];
   g.ev=Array(g.fens.length); g.cls=[]; let next=0, done=0;
   const step=()=>{ $('prog').hidden=done===g.fens.length; $('ptext').textContent=`Đang phân tích: ${done}/${g.fens.length} thế cờ`; $('pbar').value=done/g.fens.length; };
   step(); draw();
-  const job=async w=>{ while(next<g.fens.length){ const i=next++, c=new Chess(g.fens[i]);
-      g.ev[i]=c.isCheckmate()?{cp:c.turn()==='w'?-10000:10000,mate:0,pv:[]}:c.isStalemate()||c.isInsufficientMaterial()?{cp:0,pv:[]}:
-        await ask(w,`position fen ${g.start}`+(i?' moves '+g.mv.slice(0,i).map(m=>m.lan).join(' '):''),depth,c.turn()==='b');
-      if(id!==run) return; done++;
-      for(const j of [i-1,i]) if(g.mv[j]&&g.ev[j]&&g.ev[j+1]) g.cls[j]=classify(g.ev[j],g.ev[j+1],g.mv[j]);
-      step(); draw(); } };
+  const job=async w=>{ while(next<g.fens.length){ const i=next++, e=await evalPos(w,g,i,depth); if(id!==run) return; put(g,i,e); done++; step(); draw(); } };
   try{
-    pool=Array.from({length:clamp((navigator.hardwareConcurrency||2)-1,1,4)},()=>{ const w=new Worker(engineURL); w.postMessage('setoption name Contempt value 0'); return w; });   // contempt mặc định làm lệch điểm về bên tới lượt
+    pool=Array.from({length:clamp((navigator.hardwareConcurrency||2)-1,1,4)},newEngine);
     await Promise.all(pool.map(job));
-    if(id===run){ store.set('cr-last',{pgn:g.pgn,ev:g.ev,me:g.me}); }
-  }catch(e){ if(id===run) $('ptext').textContent='Stockfish không chạy được trên trình duyệt này. Hãy thử Chrome hoặc Edge bản mới.'; }
+    if(id===run) store.set('cr-last',{pgn:g.pgn,ev:g.ev,me:g.me});
+  }catch(e){ if(id===run) $('ptext').textContent=NOENGINE; }
   if(id===run){ pool.forEach(w=>w.terminate()); pool=[]; }
 }
+/* ---- Thử nước khác: G tạm thành một bản sao rẽ nhánh, main giữ ván gốc ---- */
+let main=null, mainPly=0, lab=null, probing=false;
+function play(from,to,promotion,dragged){
+  let m; try{ m=new Chess(G.fens[ply]).move({from,to,promotion}); }catch{ return; }
+  if(G.mv[ply]?.lan===m.lan){ go(ply+1); if(dragged) $('men').getAnimations({subtree:true}).forEach(a=>a.finish()); return; }
+  if(!main){ main=G; mainPly=ply; }
+  G={...G,mv:[...G.mv.slice(0,ply),m],fens:[...G.fens.slice(0,ply+1),m.after],ev:G.ev.slice(0,ply+1),cls:G.cls.slice(0,ply)};
+  ply++; peek=false; sel=null; anim=dragged?null:{m}; buildMoves(); draw(); probe();
+}
+function leave(){ if(!main) return; G=main; ply=mainPly; main=null; peek=false; sel=null; buildMoves(); draw(); }
+async function probe(){   // một máy riêng chấm lần lượt, nên không đụng tới lượt phân tích cả ván
+  if(probing) return; probing=true;
+  try{ for(;;){ const g=G, i=main?g.fens.findIndex((_,k)=>k>=Math.min(mainPly,ply)&&!g.ev[k]):-1; if(i<0) break; lab??=newEngine(); put(g,i,await evalPos(lab,g,i,+$('depth').value)); draw(); }
+  }catch{ lab?.terminate(); lab=null; $('prog').hidden=false; $('ptext').textContent=NOENGINE; }
+  probing=false; }
 /* ---- Nạp ván ---- */
 function load(pgn,me,ev){
   const c=new Chess();
@@ -3810,7 +3828,7 @@ function load(pgn,me,ev){
   catch{ say('Không đọc được PGN này. Hãy sao chép lại toàn bộ, gồm cả danh sách nước đi.'); return false; }
   const mv=c.history({verbose:true}), h=c.getHeaders();
   G={pgn,me,mv,head:h,start:mv[0].before,fens:[mv[0].before,...mv.map(m=>m.after)],ev:[],cls:[]};
-  flip=!!me&&(h.Black||'').toLowerCase()===me.toLowerCase(); ply=0; peek=false; say(''); $('head').classList.toggle('mini',pgn!==SAMPLE); buildMoves();
+  flip=!!me&&(h.Black||'').toLowerCase()===me.toLowerCase(); ply=0; peek=false; main=null; sel=null; say(''); $('head').classList.toggle('mini',pgn!==SAMPLE); buildMoves();
   if(ev?.length===G.fens.length){ ++run; pool.forEach(w=>w.terminate()); pool=[]; G.ev=ev; G.cls=mv.map((m,i)=>classify(ev[i],ev[i+1],m)); $('prog').hidden=true; draw(); }
   else analyse();
   return true;
@@ -3835,11 +3853,27 @@ async function month(u){ say('Đang tải danh sách ván…'); const url=$('mon
     b.onclick=()=>{ if(load(g.pgn,u)){ $('games').hidden=true; say('Muốn chọn ván khác, bấm Tìm ván.'); scrollTo(0,0); } }; return b; }));
   $('games').hidden=!list.length; }
 $('pform').onsubmit=e=>{ e.preventDefault(); if(load($('pgn').value,$('user').value.trim())){ $('pbox').open=false; scrollTo(0,0); } };
-$('depth').onchange=()=>{ store.set('cr-depth',$('depth').value); if(G) analyse(); };
+$('depth').onchange=()=>{ store.set('cr-depth',$('depth').value); if(G){ leave(); analyse(); } };
 /* ---- Vẽ ---- */
 const num=e=>!e?'':e.mate===0?'Chiếu hết':e.mate?`M${Math.abs(e.mate)} cho ${e.mate>0?'Trắng':'Đen'}`:(e.cp>0?'+':'')+(e.cp/100).toFixed(1);
 const xy=s=>{ const f=s.charCodeAt(0)-97,r=8-s[1]; return flip?[7-f,7-r]:[f,r]; };
 function line(fen,pv,n=6){ const c=new Chess(fen), out=[]; for(const u of pv.slice(0,n)){ try{ const no=c.moveNumber(), t=c.turn(), m=c.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]}); out.push((t==='w'?no+'. ':out.length?'':no+'... ')+m.san); }catch{ break; } } return out.join(' '); }
+let sel=null, drag=null;
+const sqAt=e=>{ const r=$('board').getBoundingClientRect(), x=Math.floor((e.clientX-r.left)/r.width*8), y=Math.floor((e.clientY-r.top)/r.height*8); if(x<0||y<0||x>7||y>7) return null; return String.fromCharCode(97+(flip?7-x:x))+(flip?y+1:8-y); };
+function paintSel(){ $('sel').innerHTML=!sel?'':(([x,y])=>`<rect x="${x*40}" y="${y*40}" width="40" height="40" fill="#f2ee7e" opacity=".75"/>`)(xy(sel.sq)); 
+  $('dots').innerHTML=!sel?'':sel.to.map(t=>{ const [x,y]=xy(t.sq); return `<circle cx="${x*40+20}" cy="${y*40+20}" ${t.cap?'r="17" fill="none" stroke="#000" stroke-width="4"':'r="6.5"'} opacity=".28"/>`; }).join(''); }
+function pick(sq){ const ms=new Chess(G.fens[ply]).moves({square:sq,verbose:true}); sel=ms.length?{sq,to:[...new Map(ms.map(m=>[m.to,{sq:m.to,cap:!!m.captured,pro:!!m.promotion}])).values()]}:null; paintSel(); }
+function drop(sq,dragged){ const t=sel?.to.find(t=>t.sq===sq); if(!t) return false; const from=sel.sq; sel=null; paintSel();
+  if(!t.pro){ play(from,sq,undefined,dragged); return true; }
+  const w=G.fens[ply].split(' ')[1]; $('promo').innerHTML=['q','r','b','n'].map(p=>`<button data-p="${p}" aria-label="Phong cấp thành ${PIECE[p]}"><svg viewBox="0 0 40 40" width="44" height="44"><use href="#${w+p}"/></svg></button>`).join('');
+  $('promo').hidden=false; $('promo').onclick=e=>{ const b=e.target.closest('button'); $('promo').hidden=true; if(b) play(from,sq,b.dataset.p); }; $('promo').querySelector('button').focus(); return true; }
+$('board').onpointerdown=e=>{ if(!G||e.button||!$('promo').hidden) return; if(peek){ peek=false; draw(); return; }
+  const sq=sqAt(e); if(!sq||drop(sq)) return; const again=sel?.sq===sq; if(!again) pick(sq); if(!sel) return;
+  const el=$('men').querySelector(`[data-sq="${sq}"]`); $('board').setPointerCapture(e.pointerId); drag={el,again,x:e.clientX,y:e.clientY,on:false}; };
+$('board').onpointermove=e=>{ if(!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; if(!drag.on&&Math.hypot(dx,dy)<5) return; if(!drag.on){ drag.on=true; $('men').append(drag.el); }
+  const k=320/$('board').getBoundingClientRect().width; drag.el.setAttribute('transform',`translate(${dx*k} ${dy*k})`); };
+const endDrag=ok=>e=>{ if(!drag) return; const d=drag; drag=null; d.el.removeAttribute('transform'); if(!d.on){ if(d.again){ sel=null; paintSel(); } } else if(ok){ const q=sqAt(e); if(!q||!drop(q,true)) draw(); } draw(); };
+$('board').onpointerup=endDrag(true); $('board').onpointercancel=endDrag(false);
 let drawn='', anim=null; const calm=matchMedia('(prefers-reduced-motion:reduce)');
 function slide(m,back){
   if(calm.matches) return; const men=$('men'), t={duration:200,easing:'ease-in-out'}, rk=m.from[1];
@@ -3852,18 +3886,19 @@ function slide(m,back){
     g.animate([{opacity:1},{opacity:1,offset:.7},{opacity:0}],t).onfinish=()=>g.remove(); }
   $('marks').animate([{opacity:0},{opacity:1}],{duration:120,delay:180,fill:'backwards'}); }
 function board(){
-  const alt=peek&&new Chess(G.fens[ply-1]), m=alt?alt.move(mk(G.ev[ply-1].best)):G.mv[ply-1], c=alt?null:G.cls[ply-1], pos=(alt||new Chess(G.fens[ply])).board(); let s='', men='';
+  if(drag) return;
+  const alt=peek&&new Chess(G.fens[ply-1]), m=alt?alt.move(mk(G.ev[ply-1].best)):G.mv[ply-1], c=alt?null:G.cls[ply-1], pos=(alt||new Chess(G.fens[ply])).board(); turn=G.fens[ply].split(' ')[1]; let s='', men='';
   for(let y=0;y<8;y++)for(let x=0;x<8;x++){ const f=flip?7-x:x,r=flip?7-y:y,sq=String.fromCharCode(97+f)+(8-r),hit=m&&(sq===m.from||sq===m.to),dark=(x+y)%2,p=pos[r][f],t=dark?'#eeeed6':'#5c7d40';
     s+=`<rect x="${x*40}" y="${y*40}" width="40" height="40" fill="${hit?(dark?'#b8c63f':'#f2ee7e'):(dark?'#6f9150':'#eeeed6')}"/>`;
     if(x===0)s+=`<text x="2" y="${y*40+9}" font-size="8" font-weight="700" fill="${t}">${8-r}</text>`;
     if(y===7)s+=`<text x="${x*40+33}" y="317" font-size="8" font-weight="700" fill="${t}">${'abcdefgh'[f]}</text>`;
-    if(p)men+=`<use href="#${p.color+p.type}" data-sq="${sq}" x="${x*40}" y="${y*40}"/>`; }
-  s+=`<g id="men">${men}</g><g id="marks">`;
+    if(p)men+=`<use href="#${p.color+p.type}" data-sq="${sq}"${p.color===turn?' class="my"':''} x="${x*40}" y="${y*40}"/>`; }
+  s+=`<g id="sel"></g><g id="men">${men}</g><g id="dots"></g><g id="marks">`;
   const b=m&&G.ev[ply-1]?.best;
   if(c&&c.k!=='best'&&b){ const [x1,y1]=xy(b.slice(0,2)).map(v=>v*40+20),[x2,y2]=xy(b.slice(2,4)).map(v=>v*40+20),L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L,ex=x2-ux*13,ey=y2-uy*13;
     s+=`<g fill="#1553c4" stroke="#1553c4" opacity=".8"><line x1="${x1+ux*8}" y1="${y1+uy*8}" x2="${ex}" y2="${ey}" stroke-width="6"/><path stroke="none" d="M${x2} ${y2}L${ex-uy*9} ${ey+ux*9}L${ex+uy*9} ${ey-ux*9}Z"/></g>`; }
   if(c){ const [x,y]=xy(m.to); s+=`<g transform="translate(${Math.min(x*40+36,310)} ${Math.max(y*40+4,10)}) scale(.9)">${disc(c.k)}</g>`; }
-  s+='</g>'; if(s!==drawn) $('board').innerHTML=drawn=s;   // giữ nguyên khi không đổi, để máy đang phân tích không cắt ngang hiệu ứng
+  s+='</g>'; if(s!==drawn){ $('board').innerHTML=drawn=s; paintSel(); }   // giữ nguyên khi không đổi, để máy đang phân tích không cắt ngang hiệu ứng
   if(anim){ slide(anim.m||m,anim.back); anim=null; } $('board').setAttribute('aria-label',alt?`Thế cờ nếu đi ${m.san}`:m?`Thế cờ sau ${name(ply-1)}`:'Thế cờ ban đầu');
   const e=G.ev[alt?ply-1:ply]; $('score').textContent=num(e); const i=$('bar').firstChild; i.style.height=(e?e.mate!=null?(e.cp>0?100:0):win(e):50)+'%'; i.style.top=flip?0:'auto'; i.style.bottom=flip?'auto':0;
   const pn=k=>`${G.head[k]||'?'}${G.head[k+'Elo']&&G.head[k+'Elo']!=='?'?` (${G.head[k+'Elo']})`:''}`;
@@ -3918,8 +3953,8 @@ function hint(){ const e=G.ev[ply], u=e?.pv?.[0]; if(!u) return ''; const f=sac(
   return `<details><summary>Gợi ý nước tiếp theo cho ${f.m.color==='w'?'Trắng':'Đen'}</summary><p>Hãy thử tự tìm với quân <b>${NAME[f.m.piece]} ở ${f.m.from}</b>.</p><details><summary>Xem đáp án</summary><p><b>${esc(f.m.san)}</b>: ${esc(list(f.good))}.</p><p>Biến của máy: ${esc(line(G.fens[ply],e.pv))}</p></details></details>`; }
 function explain(){
   const i=ply-1,m=G.mv[i],c=G.cls[i],b=G.ev[i],a=G.ev[ply];
-  if(!m) return '<h2>Bắt đầu ván</h2><p>Bấm ▶&#xFE0E; để đi từng nước, hoặc bấm Lỗi kế tiếp để nhảy tới chỗ cần xem. Mũi tên xanh là nước máy khuyên đi thay cho nước vừa đi.</p><p>Điểm quân: Tốt 1, Mã và Tượng 3, Xe 5, Hậu 9.</p>'+hint();
-  if(!c) return `<h2>${esc(name(i))}</h2><p>Máy chưa chấm tới nước này.</p>`;
+  if(!m) return '<h2>Bắt đầu ván</h2><p>Bấm ▶&#xFE0E; để đi từng nước, hoặc bấm Lỗi kế tiếp để nhảy tới chỗ cần xem. Mũi tên xanh là nước máy khuyên đi thay cho nước vừa đi.</p><p>Muốn thử nước khác, chạm vào quân rồi chạm ô đến, hoặc kéo quân. Máy sẽ chấm nước bạn thử.</p><p>Điểm quân: Tốt 1, Mã và Tượng 3, Xe 5, Hậu 9.</p>'+hint();
+  if(!c) return `<h2>${esc(name(i))}</h2><p>Máy đang chấm nước này…</p>`;
   const s=m.color==='w'?1:-1, who=s>0?'Trắng':'Đen', pct=e=>Math.round(s>0?win(e):100-win(e)), p=[], bad=BAD.includes(c.k), f=facts(m.before,m.lan,G.mv[i-1]);
   if(c.k==='best') sac(f);
   p.push(`<b>Nước này:</b> ${esc(list(f.good))}.`);
@@ -3939,26 +3974,26 @@ function explain(){
     if(r&&stops(m.before,b.best,r)) g.good.push(`ngăn đối thủ đi ${r.san}`);
     p.push(`<b>${bad?'Nên đi':'Máy thích hơn'} ${esc(g.m.san)}:</b> ${esc(list(g.good))}. Biến: ${esc(line(m.before,b.pv))}`);
   }
-  return `<h2>${icon(c.k)}${esc(name(i))} <span style="color:var(--${c.k})">${K[c.k]}</span></h2>`+p.map(x=>`<p>${x}</p>`).join('')+(c.k==='best'?'':`<button id="peek">${peek?'Quay lại nước đã đi':'Xem nước nên đi trên bàn cờ'}</button>`)+hint();
+  return (main&&i>=mainPly?`<p class="try">Đang thử, rẽ nhánh ${mainPly?`sau nước ${esc(name(mainPly-1))}`:'từ đầu ván'}. Bấm Quay lại ván để về chỗ cũ.</p>`:'')+`<h2>${icon(c.k)}${esc(name(i))} <span style="color:var(--${c.k})">${K[c.k]}</span></h2>`+p.map(x=>`<p>${x}</p>`).join('')+(c.k==='best'?'':`<button id="peek">${peek?'Quay lại nước đã đi':'Xem nước nên đi trên bàn cờ'}</button>`)+hint();
 }
 let shown=''; function tell(){ const h=explain(); if(h!==shown) $('tell').innerHTML=shown=h; }   // không vẽ lại khi giữ nguyên, để gợi ý đang mở không bị đóng
-function buildMoves(){ let s='',n=''; G.mv.forEach((m,i)=>{ const no=m.before.split(' ')[5]; if(no!==n){ s+=`<span>${esc(no)}.</span>`+(m.color==='b'?'<span>…</span>':''); n=no; } s+=`<button data-i="${i+1}">${esc(m.san)}</button>`; }); $('moves').innerHTML=s; }
+function buildMoves(){ let s='',n=''; G.mv.forEach((m,i)=>{ const no=m.before.split(' ')[5]; if(no!==n){ s+=`<span>${esc(no)}.</span>`+(m.color==='b'?'<span>…</span>':''); n=no; } s+=`<button data-i="${i+1}"${main&&i>=mainPly?' class="mine"':''}>${esc(m.san)}</button>`; }); $('moves').innerHTML=s; }
 function draw(){
   board(); tell();
   for(const b of $('moves').querySelectorAll('button')){ const i=+b.dataset.i,c=G.cls[i-1]; b.setAttribute('aria-current',i===ply); b.innerHTML=esc(G.mv[i-1].san)+(c?icon(c.k,true):''); b.style.color=c&&BAD.includes(c.k)?`var(--${c.k})`:''; if(i===ply){ const M=$('moves'); if(b.offsetTop<M.scrollTop||b.offsetTop+40>M.scrollTop+M.clientHeight) M.scrollTop=b.offsetTop-M.clientHeight/2; } }
-  const cnt=(k,col)=>G.cls.filter((c,i)=>c?.k===k&&G.mv[i].color===col).length, full=G.cls.filter(Boolean).length===G.mv.length, A=col=>{ const v=full?accuracy(G.ev,G.mv,col):null; return v==null?'…':v.toFixed(1); };
-  $('sum').innerHTML=`<tr><th></th><th>${esc(G.head.White||'Trắng')}</th><th>${esc(G.head.Black||'Đen')}</th></tr><tr class="acc"><td>Độ chính xác</td><td>${A('w')}</td><td>${A('b')}</td></tr>`+Object.entries(K).map(([k,v])=>`<tr><td style="color:var(--${k})">${icon(k)}${v}</td><td>${cnt(k,'w')}</td><td>${cnt(k,'b')}</td></tr>`).join('');
-  $('first').disabled=$('prev').disabled=!ply; $('next').disabled=$('last').disabled=ply===G.mv.length; $('err').disabled=!G.cls.some(c=>c&&BAD.includes(c.k)); chart();
+  const M=main||G, cnt=(k,col)=>M.cls.filter((c,i)=>c?.k===k&&M.mv[i].color===col).length, full=M.cls.filter(Boolean).length===M.mv.length, A=col=>{ const v=full?accuracy(M.ev,M.mv,col):null; return v==null?'…':v.toFixed(1); };
+  $('sum').innerHTML=`<tr><th></th><th>${esc(M.head.White||'Trắng')}</th><th>${esc(M.head.Black||'Đen')}</th></tr><tr class="acc"><td>Độ chính xác</td><td>${A('w')}</td><td>${A('b')}</td></tr>`+Object.entries(K).map(([k,v])=>`<tr><td style="color:var(--${k})">${icon(k)}${v}</td><td>${cnt(k,'w')}</td><td>${cnt(k,'b')}</td></tr>`).join('');
+  $('first').disabled=$('prev').disabled=!ply; $('next').disabled=$('last').disabled=ply===G.mv.length; $('err').textContent=main?'Quay lại ván':'Lỗi kế tiếp'; $('err').disabled=!main&&!G.cls.some(c=>c&&BAD.includes(c.k)); chart();
 }
 function chart(){ if(!G) return; const S=$('chart'),w=S.clientWidth,h=120,X=i=>i/G.mv.length*w,Y=e=>h-win(e)/100*h, pts=[]; G.ev.forEach((e,i)=>e&&pts.push([X(i),Y(e)]));
   S.innerHTML=(pts.length>1?`<path fill="#fff" d="M${pts[0][0]} ${h}L${pts.map(p=>p.join(' ')).join('L')}L${pts.at(-1)[0]} ${h}Z"/>`:'')+`<line x2="${w}" y1="60" y2="60" stroke="#8a9a7c" stroke-dasharray="4 4"/>`+
    G.cls.map((c,i)=>c&&(c.k==='mist'||c.k==='blun')?`<circle cx="${clamp(X(i+1),5,w-5)}" cy="${clamp(Y(G.ev[i+1]),5,h-5)}" r="4.5" fill="${c.k==='blun'?'#d81e3f':'#e0690f'}" stroke="#fff"/>`:'').join('')+`<line x1="${X(ply)}" x2="${X(ply)}" y2="${h}" stroke="#3b82f6" stroke-width="2"/>`; }
-const go=i=>{ if(G){ const was=ply; ply=clamp(i,0,G.mv.length); anim=ply===was-1?{m:G.mv[ply],back:true}:ply&&ply!==was?{m:G.mv[ply-1]}:null; peek=false; draw(); } };
+const go=i=>{ if(G){ const was=ply; ply=clamp(i,0,G.mv.length); sel=null; paintSel(); anim=ply===was-1?{m:G.mv[ply],back:true}:ply&&ply!==was?{m:G.mv[ply-1]}:null; peek=false; draw(); } };
 $('tell').onclick=e=>{ if(e.target.id==='peek'){ peek=!peek; anim={}; draw(); $('peek').focus(); } };
 $('first').onclick=()=>go(0); $('prev').onclick=()=>go(ply-1); $('next').onclick=()=>go(ply+1); $('last').onclick=()=>go(1e9);
 $('again').onclick=()=>$('head').classList.remove('mini');
 $('flip').onclick=()=>{ flip=!flip; draw(); };
-$('err').onclick=()=>{ const hit=i=>G.cls[i]&&BAD.includes(G.cls[i].k), n=G.mv.length; for(let d=0;d<n;d++){ const i=(ply+d)%n; if(hit(i)) return go(i+1); } };
+$('err').onclick=()=>{ if(main) return leave(); const hit=i=>G.cls[i]&&BAD.includes(G.cls[i].k), n=G.mv.length; for(let d=0;d<n;d++){ const i=(ply+d)%n; if(hit(i)) return go(i+1); } };
 const toBoard=()=>{ if(matchMedia('(max-width:859px)').matches) $('left').scrollIntoView(); };   // cuộn tức thì để còn kịp thấy quân di chuyển
 $('moves').onclick=e=>{ const b=e.target.closest('button'); if(b){ toBoard(); go(+b.dataset.i); } };
 $('chart').onclick=e=>{ const r=$('chart').getBoundingClientRect(); toBoard(); go(Math.round((e.clientX-r.left)/r.width*G.mv.length)); };
