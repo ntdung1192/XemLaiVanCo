@@ -55,7 +55,7 @@ main{max-width:1160px;margin:auto;padding:16px;display:grid;gap:20px;grid-templa
 #bar{background:#403e39;border-radius:3px;overflow:hidden;position:relative;border:1px solid var(--line)}
 #bar i{position:absolute;inset-inline:0;background:#fff;transition:height .2s}
 .bd{position:relative}#promo{position:absolute;inset:0;display:flex;gap:6px;align-items:center;justify-content:center;background:#0008;border-radius:4px}#promo button{padding:4px;background:#eeeed6}
-#board .my{cursor:grab;touch-action:none}#board{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}.try{color:var(--dim);font-size:14px}#moves .mine{font-style:italic;text-decoration:underline;text-underline-offset:4px}
+#board .my{cursor:grab;touch-action:none}#board{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}.chk{display:flex;align-items:center;gap:10px;min-height:44px}.chk input{width:22px;min-height:22px;accent-color:var(--go)}.try{color:var(--dim);font-size:14px}#moves .mine{font-style:italic;text-decoration:underline;text-underline-offset:4px}
 #board{width:100%;height:auto;aspect-ratio:1;display:block;border-radius:4px}
 #nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
 #nav .wide{grid-column:span 2}
@@ -94,10 +94,11 @@ footer{max-width:1160px;margin:auto;padding:16px;font-size:13px;color:var(--dim)
     <div><h2>Cơ hội thắng của Trắng</h2><svg id="chart" role="img" aria-label="Biểu đồ cơ hội thắng của Trắng, chạm để nhảy tới nước tương ứng"></svg></div>
     <table id="sum"></table>
     <div class="row" style="align-items:center"><label for="depth">Độ kỹ khi phân tích</label><select id="depth"><option value="13">Nhanh</option><option value="15" selected>Vừa</option><option value="18">Kỹ, chờ lâu hơn</option></select></div>
+    <label class="chk"><input type="checkbox" id="arrow" checked>Hiện mũi tên nước tốt nhất tiếp theo</label>
     <div><h2>Các nước đi</h2><div id="moves"></div></div>
   </section>
 </main>
-<footer>Độ chính xác tính theo công thức công khai của Lichess, nên có thể lệch vài điểm so với Game Review của chess.com. Máy chấm: <a href="https://github.com/niklasf/stockfish.js">Stockfish.js 10</a> (GPL v3). Quân cờ: Cburnett (CC BY-SA 3.0). Luật cờ: chess.js. Công cụ này không thuộc chess.com.</footer>
+<footer>Độ chính xác tính theo công thức công khai của Lichess, nên có thể lệch vài điểm so với Game Review của chess.com. Máy chấm: <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js 19 lite</a> (GPL v3). Quân cờ: Cburnett (CC BY-SA 3.0). Luật cờ: chess.js. Công cụ này không thuộc chess.com.</footer>
 <script id="sf" type="text/plain">/*ENGINE*/</script>
 <script>/*CHESSJS*/</script>
 <script>
@@ -145,7 +146,7 @@ function ask(w,pos,depth,black){
       if(l.startsWith('bestmove')){ if(!last) return rej(Error('no score')); last.best=l.split(' ')[1]; res(last); } };
     w.postMessage(pos); w.postMessage('go depth '+depth); });
 }
-const newEngine=()=>{ const w=new Worker(engineURL); w.postMessage('setoption name Contempt value 0'); return w; };   // contempt mặc định làm lệch điểm về bên tới lượt
+const newEngine=()=>new Worker(engineURL);
 async function evalPos(w,g,i,depth){ const c=new Chess(g.fens[i]);
   return c.isCheckmate()?{cp:c.turn()==='w'?-10000:10000,mate:0,pv:[]}:c.isStalemate()||c.isInsufficientMaterial()?{cp:0,pv:[]}:
     ask(w,`position fen ${g.start}`+(i?' moves '+g.mv.slice(0,i).map(m=>m.lan).join(' '):''),depth,c.turn()==='b'); }
@@ -160,7 +161,7 @@ async function analyse(){
   try{
     pool=Array.from({length:clamp((navigator.hardwareConcurrency||2)-1,1,4)},newEngine);
     await Promise.all(pool.map(job));
-    if(id===run) store.set('cr-last',{pgn:g.pgn,ev:g.ev,me:g.me});
+    if(id===run) store.set('cr-last19',{pgn:g.pgn,ev:g.ev,me:g.me});
   }catch(e){ if(id===run) $('ptext').textContent=NOENGINE; }
   if(id===run){ pool.forEach(w=>w.terminate()); pool=[]; }
 }
@@ -232,6 +233,8 @@ $('board').onpointermove=e=>{ if(!drag) return; const dx=e.clientX-drag.x, dy=e.
   const k=320/$('board').getBoundingClientRect().width; drag.el.setAttribute('transform',`translate(${dx*k} ${dy*k})`); };
 const endDrag=ok=>e=>{ if(!drag) return; const d=drag; drag=null; d.el.removeAttribute('transform'); if(!d.on){ if(d.again){ sel=null; paintSel(); } } else if(ok){ const q=sqAt(e); if(!q||!drop(q,true)) draw(); } draw(); };
 $('board').onpointerup=endDrag(true); $('board').onpointercancel=endDrag(false);
+function arrow(u,col){ const [x1,y1]=xy(u.slice(0,2)).map(v=>v*40+20),[x2,y2]=xy(u.slice(2,4)).map(v=>v*40+20),L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L,ex=x2-ux*13,ey=y2-uy*13;
+  return `<g class="arrow" fill="${col}" stroke="${col}" opacity=".85"><line x1="${x1+ux*8}" y1="${y1+uy*8}" x2="${ex}" y2="${ey}" stroke-width="6"/><path stroke="none" d="M${x2} ${y2}L${ex-uy*9} ${ey+ux*9}L${ex+uy*9} ${ey-ux*9}Z"/></g>`; }
 let drawn='', anim=null; const calm=matchMedia('(prefers-reduced-motion:reduce)');
 function slide(m,back){
   if(calm.matches) return; const men=$('men'), t={duration:200,easing:'ease-in-out'}, rk=m.from[1];
@@ -252,9 +255,8 @@ function board(){
     if(y===7)s+=`<text x="${x*40+33}" y="317" font-size="8" font-weight="700" fill="${t}">${'abcdefgh'[f]}</text>`;
     if(p)men+=`<use href="#${p.color+p.type}" data-sq="${sq}"${p.color===turn?' class="my"':''} x="${x*40}" y="${y*40}"/>`; }
   s+=`<g id="sel"></g><g id="men">${men}</g><g id="dots"></g><g id="marks">`;
-  const b=m&&G.ev[ply-1]?.best;
-  if(c&&c.k!=='best'&&b){ const [x1,y1]=xy(b.slice(0,2)).map(v=>v*40+20),[x2,y2]=xy(b.slice(2,4)).map(v=>v*40+20),L=Math.hypot(x2-x1,y2-y1),ux=(x2-x1)/L,uy=(y2-y1)/L,ex=x2-ux*13,ey=y2-uy*13;
-    s+=`<g fill="#1553c4" stroke="#1553c4" opacity=".8"><line x1="${x1+ux*8}" y1="${y1+uy*8}" x2="${ex}" y2="${ey}" stroke-width="6"/><path stroke="none" d="M${x2} ${y2}L${ex-uy*9} ${ey+ux*9}L${ex+uy*9} ${ey-ux*9}Z"/></g>`; }
+  const nx=!alt&&$('arrow').checked&&G.ev[ply]?.pv?.[0]; if(nx) s+=arrow(nx,'#f08a00');
+  if(c&&c.k!=='best'&&G.ev[ply-1]?.best) s+=arrow(G.ev[ply-1].best,'#1553c4');
   if(c){ const [x,y]=xy(m.to); s+=`<g transform="translate(${Math.min(x*40+36,310)} ${Math.max(y*40+4,10)}) scale(.9)">${disc(c.k)}</g>`; }
   s+='</g>'; if(s!==drawn){ $('board').innerHTML=drawn=s; paintSel(); }   // giữ nguyên khi không đổi, để máy đang phân tích không cắt ngang hiệu ứng
   if(anim){ slide(anim.m||m,anim.back); anim=null; } $('board').setAttribute('aria-label',alt?`Thế cờ nếu đi ${m.san}`:m?`Thế cờ sau ${name(ply-1)}`:'Thế cờ ban đầu');
@@ -311,7 +313,7 @@ function hint(){ const e=G.ev[ply], u=e?.pv?.[0]; if(!u) return ''; const f=sac(
   return `<details><summary>Gợi ý nước tiếp theo cho ${f.m.color==='w'?'Trắng':'Đen'}</summary><p>Hãy thử tự tìm với quân <b>${NAME[f.m.piece]} ở ${f.m.from}</b>.</p><details><summary>Xem đáp án</summary><p><b>${esc(f.m.san)}</b>: ${esc(list(f.good))}.</p><p>Biến của máy: ${esc(line(G.fens[ply],e.pv))}</p></details></details>`; }
 function explain(){
   const i=ply-1,m=G.mv[i],c=G.cls[i],b=G.ev[i],a=G.ev[ply];
-  if(!m) return '<h2>Bắt đầu ván</h2><p>Bấm ▶&#xFE0E; để đi từng nước, hoặc bấm Lỗi kế tiếp để nhảy tới chỗ cần xem. Mũi tên xanh là nước máy khuyên đi thay cho nước vừa đi.</p><p>Muốn thử nước khác, chạm vào quân rồi chạm ô đến, hoặc kéo quân. Máy sẽ chấm nước bạn thử.</p><p>Điểm quân: Tốt 1, Mã và Tượng 3, Xe 5, Hậu 9.</p>'+hint();
+  if(!m) return '<h2>Bắt đầu ván</h2><p>Bấm ▶&#xFE0E; để đi từng nước, hoặc bấm Lỗi kế tiếp để nhảy tới chỗ cần xem. Mũi tên cam là nước tốt nhất tiếp theo, mũi tên xanh là nước nên đi thay cho nước vừa đi.</p><p>Muốn thử nước khác, chạm vào quân rồi chạm ô đến, hoặc kéo quân. Máy sẽ chấm nước bạn thử.</p><p>Điểm quân: Tốt 1, Mã và Tượng 3, Xe 5, Hậu 9.</p>'+hint();
   if(!c) return `<h2>${esc(name(i))}</h2><p>Máy đang chấm nước này…</p>`;
   const s=m.color==='w'?1:-1, who=s>0?'Trắng':'Đen', pct=e=>Math.round(s>0?win(e):100-win(e)), p=[], bad=BAD.includes(c.k), f=facts(m.before,m.lan,G.mv[i-1]);
   if(c.k==='best') sac(f);
@@ -359,8 +361,8 @@ addEventListener('keydown',e=>{ if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName
 document.addEventListener('gesturestart',e=>e.preventDefault());   // Safari trên iPhone bỏ qua user-scalable=no
 const ro=new ResizeObserver(chart); ro.observe($('chart'));
 /* ---- Khởi động ---- */
-$('user').value=store.get('cr-user')||''; $('depth').value=store.get('cr-depth')||'15';
-const old=store.get('cr-last');
+$('user').value=store.get('cr-user')||''; $('arrow').checked=store.get('cr-arrow')??true; $('arrow').onchange=()=>{ store.set('cr-arrow',$('arrow').checked); draw(); }; $('depth').value=store.get('cr-depth')||'15';
+const old=store.get('cr-last19');
 if(!old?.pgn||!load(old.pgn,old.me,old.ev)) load(SAMPLE);
 if(G.pgn===SAMPLE) say('Đang mở ván mẫu: Morphy, Paris 1858.');
 if(window.claude){ $('uform').hidden=true; $('pbox').open=true; $('pbox').querySelector('summary').textContent='Dán PGN (bản mở trong Claude không tìm được theo username)'; }

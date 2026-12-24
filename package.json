@@ -13,6 +13,6 @@
     "chess.js": "^1.4.0",
     "cm-chessboard": "^8.15.8",
     "esbuild": "^0.28.2",
-    "stockfish.js": "^10.0.2"
+    "stockfish": "^19.0.2"
   }
 }

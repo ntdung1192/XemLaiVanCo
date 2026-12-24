@@ -69,6 +69,7 @@ with sync_playwright() as p:
     for i in range(6): pg.click('#next')
     pg.wait_for_timeout(300)
     before=pg.inner_html('#board'); key="[...document.querySelectorAll('#men use')].map(e=>e.dataset.sq+e.getAttribute('href')).sort().join()"; b0=pg.evaluate(key); pg.click('#peek'); assert pg.evaluate(key)!=b0; pg.click('#peek'); assert pg.evaluate(key)==b0
+    assert pg.locator('#marks .arrow').count()==2; pg.uncheck('#arrow'); assert pg.locator('#marks .arrow').count()==1; pg.check('#arrow')
     pg.click('#tell > details > summary'); pg.click('#tell details details summary'); assert 'Qxf7#' in pg.inner_text('#tell details details'); pg.screenshot(path='/tmp/m2.png',full_page=True)
     pg.click('#next'); assert 'chiếu hết' in pg.inner_text('#tell')
     pg.screenshot(path='/tmp/m3.png')
