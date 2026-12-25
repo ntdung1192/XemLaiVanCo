@@ -158,8 +158,8 @@ h1,h2,p{margin:0}h1{font-size:20px;line-height:1.2}h2{font-size:18px;line-height
     </g>
 </svg>
 <style>
-header{height:48px;display:grid;grid-template-columns:48px 1fr 48px;align-items:center;text-align:center;max-width:1100px;margin:auto}
-header button{border:0;background:none;padding:0;width:48px;height:48px;display:grid;place-items:center}header svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+header{height:44px;display:grid;grid-template-columns:48px 1fr 48px;align-items:center;text-align:center;max-width:1100px;margin:auto}
+header button{border:0;background:none;padding:0;width:48px;height:44px;display:grid;place-items:center}header svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 [data-view=pick] #back{visibility:hidden}
 body:not([data-view=pick]) #pick,body:not([data-view=sum]) #sumv,body:not([data-view=play]) #play{display:none!important}
 .col{max-width:560px;margin:auto;padding:8px 16px 24px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
@@ -192,8 +192,8 @@ progress{width:100%;height:8px;accent-color:var(--go)}
 #sum th,#phase th{text-align:left;font-weight:500}#sum td,#phase td{text-align:center;font-weight:700;font-size:18px;padding:3px}
 .c0{width:31%}.c2{width:44px}#sum .nm{font-size:12.5px;font-weight:500;overflow-wrap:anywhere;line-height:1.25;vertical-align:bottom}
 .av{width:60px;height:60px;border-radius:8px;background:light-dark(#d5dccb,#55534d);border:3px solid transparent}.av.me{border-color:var(--go)}
-.acc span{display:inline-block;padding:6px 12px;border-radius:8px;background:var(--soft);font-size:22px;min-width:80px}.acc .me{background:light-dark(#22241f,#fff);color:light-dark(#fff,#22241f)}
-#sum .ic,#phase .ic{width:28px;height:28px;vertical-align:middle}.less .xtra{display:none}
+.acc span,.sub span{display:inline-block;padding:6px 12px;border-radius:8px;background:var(--soft);font-size:22px;min-width:80px}.acc .me,.sub .me{background:light-dark(#22241f,#fff);color:light-dark(#fff,#22241f)}
+#sum .ic,#phase .ic{width:28px;height:28px;vertical-align:middle}.less .xtra{display:none}#phase tr{cursor:pointer}#phase button{width:100%;text-align:left;white-space:nowrap;padding:8px 6px 8px 8px;display:flex;justify-content:space-between}#phase button i{font-style:normal;color:var(--dim);transition:transform .15s}#phase [aria-expanded=true] i{transform:rotate(90deg)}#phase .sub{cursor:default}#phase .sub th{font-size:14px;padding-left:10px}.sub small{display:block;color:var(--dim);font-size:13px}#phase .sub span{font-size:18px;min-width:70px;padding:4px 8px}
 .foot{position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}.foot button{width:100%;min-height:54px;font-size:20px}
 </style>
 <section id="sumv" class="col">
@@ -208,11 +208,11 @@ progress{width:100%;height:8px;accent-color:var(--go)}
 </section>
 
 <style>
-#play{--b:min(100vw,max(240px,calc(100svh - 304px)))}
-#stage{display:flex;flex-direction:column;height:calc(100svh - 48px);min-height:496px}
+#play{--b:100vw}
+#stage{display:flex;flex-direction:column;min-height:calc(100svh - 44px)}
 #bar{height:18px;margin:2px 12px 0;background:#403e39;border-radius:4px;overflow:hidden;position:relative;flex:none;border:1px solid var(--line)}
 #bar i{position:absolute;inset:0 auto 0 0;background:#fff;transition:width .25s}#score{position:absolute;left:6px;top:0;font-size:12px;line-height:16px;font-weight:700;color:#22241f}#bar.low #score{left:auto;right:6px;color:#fff}
-#coach{flex:1;min-height:100px;position:relative;margin:0 12px}#coach .king{position:absolute;left:0;bottom:0}
+#coach{flex:1;min-height:88px;position:relative;margin:0 12px}#coach .king{position:absolute;left:0;bottom:0}
 #coach .bub{position:absolute;left:80px;right:0;bottom:8px;max-height:calc(100% + 56px);overflow-y:auto;z-index:3;overflow-x:visible}#coach .bub::before{display:none}
 #coach .tail{position:absolute;left:70px;bottom:28px;border:7px solid transparent;border-right:11px solid #fff;border-left:0;z-index:4}
 .hd{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:start;font-weight:700}.hd .ic{width:22px;height:22px}.hd em{font-style:normal;font-size:13px;background:#e4e6df;border-radius:5px;padding:2px 7px}.bub p{margin-top:4px;line-height:1.38}
@@ -220,13 +220,14 @@ progress{width:100%;height:8px;accent-color:var(--go)}
 .bd{position:relative;width:var(--b);margin:auto;flex:none}
 #board{width:100%;height:auto;aspect-ratio:1;display:block;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}#board .my{cursor:grab;touch-action:none}
 #promo{position:absolute;inset:0;display:flex;gap:6px;align-items:center;justify-content:center;background:#0008}#promo button{padding:4px;background:#eeeed6}
-#strip{display:grid;grid-template-columns:56px 1fr 56px;gap:4px;padding:8px 8px 0;flex:none}#strip>button{font-size:20px;padding:0}
+#strip{display:grid;grid-template-columns:56px 1fr 56px;gap:4px;padding:6px 8px 0;flex:none}#strip>button{font-size:20px;padding:0}#strip button{min-height:42px}
 #moves{display:flex;gap:4px;align-items:center;overflow-x:auto;scrollbar-width:none;position:relative}#moves::-webkit-scrollbar{display:none}#moves,#moves *{touch-action:pan-x}
 #moves span{color:var(--dim);font-size:14px;flex:none;padding-left:6px}#moves button{flex:none;border:0;padding:4px 10px;white-space:nowrap;display:flex;gap:5px;align-items:center}
 #moves [aria-current=true]{box-shadow:inset 0 -3px var(--go)}#moves .mine{font-style:italic;outline:1px dashed var(--dim);outline-offset:-3px}
-#acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));flex:none}
-#acts button{min-height:56px;padding:4px;font-size:13px;line-height:1.2;display:grid;place-items:center;align-content:center;gap:3px}#acts svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#acts .main{font-size:15px}
+#acts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));flex:none;position:sticky;bottom:0;background:var(--bg);z-index:2}
+#acts button{min-height:50px;padding:2px;font-size:13px;line-height:1.2;display:grid;place-items:center;align-content:center;gap:3px}#acts svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#acts .main{font-size:15px}
 #tell{display:grid;gap:8px}#tell b{font-weight:700}.try{color:var(--dim);font-size:14px}.names{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--dim)}
+@media(min-width:600px) and (max-width:859px) and (orientation:portrait){#play{--b:min(100vw,calc(100svh - 290px))}}
 @media(min-width:860px){#play{--b:min(56vw,620px,calc(100svh - 100px))}#stage{display:grid;max-width:1100px;margin:auto;height:auto;min-height:0;grid-template-columns:var(--b) minmax(0,1fr);grid-template-rows:auto minmax(150px,1fr) auto auto;column-gap:24px;padding:0 16px}
   #bar{grid-column:1/-1;margin:0 0 10px}.bd{grid-column:1;grid-row:2/5;margin:0}#coach{grid-column:2;margin:0}#coach .bub{max-height:100%}#strip,#acts{grid-column:2;padding-inline:0}#more2{max-width:1100px}}
 @media(orientation:landscape) and (max-width:859px){#play{--b:min(50vw,calc(100svh - 78px))}#stage{display:grid;height:auto;min-height:0;grid-template-columns:var(--b) minmax(0,1fr);grid-template-rows:auto minmax(110px,1fr) auto auto;column-gap:8px}
@@ -3803,10 +3804,10 @@ function classify(g,i){
   if(loss>10&&my(a)>=45&&g.cls[i-1]?.loss>10) return {k:'miss',loss};                                                                              // đối thủ vừa sai mà không phạt được
   return {k:loss<=5?'good':loss<=10?'inacc':loss<=20?'mist':'blun',loss};
 }
-function accuracy(ev,mv,color){   // công thức Lichess: trung bình của TB có trọng số và TB điều hòa
+function accuracy(ev,mv,color,lo=0,hi=mv.length){   // công thức Lichess: trung bình của TB có trọng số và TB điều hòa
   const w=ev.map(win), n=clamp(mv.length/10|0,2,8), sd=a=>{const m=a.reduce((x,y)=>x+y)/a.length;return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/a.length)};
   let sw=0,s=0,h=0,c=0;
-  mv.forEach((m,i)=>{ if(m.color!==color) return;
+  mv.forEach((m,i)=>{ if(m.color!==color||i<lo||i>=hi) return;
     const loss=Math.max(0,(color==='w'?1:-1)*(w[i]-w[i+1])), acc=clamp(103.1668*Math.exp(-.04354*loss)-3.1669+1,1,100);
     const from=Math.max(0,i+2-n), wt=clamp(sd(w.slice(from,from+n)),.5,12);
     sw+=wt; s+=wt*acc; h+=1/acc; c++; });
@@ -4060,14 +4061,16 @@ function draw(){
 /* ---- Màn tổng kết ---- */
 const pieces=f=>(f.split(' ')[0].match(/[nbrq]/gi)||[]).length;
 function phases(M){ const n=M.mv.length; let a=0; while(a<n&&a<24&&(a<M.nb||(a<16&&pieces(M.fens[a+1])>10))) a++; let b=a; while(b<n&&pieces(M.fens[b+1])>6) b++; return [['Khai cuộc',0,a],['Trung cuộc',a,b],['Tàn cuộc',b,n]]; }
-let summed='';
+let summed=''; const opened=new Set();
+$('phase').onclick=e=>{ const i=e.target.closest('tr')?.querySelector('[data-ph]')?.dataset.ph; if(i===undefined) return; opened.has(+i)?opened.delete(+i):opened.add(+i); summed=''; total(); $('phase').querySelector(`[data-ph="${i}"]`).focus({preventScroll:true}); };
 function total(){ const M=main||G, full=M.cls.filter(Boolean).length===M.mv.length, cols=M.mine==='w'?['w','b']:['b','w'], me=c=>M.known&&c===M.mine?' me':'';
   const key=[M.pgn,M.cls.filter(Boolean).length,ply,!!main,M.mine].join('|'); if(key===summed) return; summed=key; chart();
   const cnt=(k,c)=>M.cls.filter((x,i)=>x?.k===k&&M.mv[i].color===c).length, side=c=>c==='w'?'White':'Black', row=(l,a,ic,b,x='')=>`<tr${x}><th scope="row" class="c0">${l}</th><td>${a}</td><td class="c2">${ic}</td><td>${b}</td></tr>`;
   const N=cols.map(c=>`<div class="nm">${esc(M.head[side(c)]||(c==='w'?'Trắng':'Đen'))}</div><svg class="av${me(c)}" viewBox="0 0 40 40" aria-hidden="true"><use href="#${c}p"/></svg>`), A=cols.map(c=>{ const v=full?accuracy(M.ev,M.mv,c):null; return `<span class="${me(c).trim()}">${v==null?'…':v.toFixed(1)}</span>`; });
   $('sum').innerHTML=row('Người chơi',N[0],'',N[1])+row('Độ chính xác',A[0],'',A[1],' class="acc"')+Object.keys(K).map(k=>row(K[k],...[cnt(k,cols[0]),icon(k),cnt(k,cols[1])].map((v,i)=>i===1?v:`<span style="color:var(--${k})">${v}</span>`),['exc','good','book','inacc'].includes(k)?' class="xtra"':'')).join('');
   const grade=(c,a,b)=>{ const L=M.cls.slice(a,b).filter((x,i)=>x&&M.mv[a+i].color===c); if(!full||L.length<2) return '<span aria-label="Không đủ nước">–</span>'; const v=L.reduce((s,x)=>s+clamp(103.1668*Math.exp(-.04354*x.loss)-2.1669,0,100),0)/L.length; return icon(v>=94?'best':v>=84?'good':v>=70?'inacc':v>=55?'mist':'blun',true); };
-  $('phase').innerHTML=phases(M).map(([n,a,b])=>row(n,grade(cols[0],a,b),'',grade(cols[1],a,b))).join('');
+  $('phase').innerHTML=phases(M).map(([n,a,b],i)=>{ const on=opened.has(i), pc=c=>{ const v=full&&accuracy(M.ev,M.mv,c,a,b); return typeof v==='number'?v.toFixed(1):'–'; }, no=k=>M.mv[k].before.split(' ')[5];
+    return row(`<button data-ph="${i}" aria-expanded="${on}">${n}<i>›</i></button>`,grade(cols[0],a,b),'',grade(cols[1],a,b))+(on?`<tr class="sub"><th scope="row" class="c0">Độ chính xác<small>${b>a?`nước ${no(a)} đến ${no(b-1)}`:'ván chưa tới đây'}</small></th>`+cols.map((c,j)=>(j?'<td class="c2"></td>':'')+`<td><span class="${me(c).trim()}">${pc(c)}</span></td>`).join('')+'</tr>':''); }).join('');
   let t='Tôi đang xem ván này, bạn chờ một chút nhé…', mood='calm';
   if(full){ const r=M.head.Result, won=r==='1-0'?'w':r==='0-1'?'b':'', bad=M.cls.map((x,i)=>({x,i})).filter(o=>(!M.known||M.mv[o.i].color===M.mine)&&o.x.loss>10).sort((a,b)=>b.x.loss-a.x.loss)[0], G0=G; G=M;
     t=(r==='1/2-1/2'?'Ván này hòa. ':won?(M.known?(won===M.mine?'Bạn đã thắng! ':'Ván này bạn thua. '):`${won==='w'?'Trắng':'Đen'} thắng. `):'')+(bad?`Nước đáng xem lại nhất là <b>${esc(name(bad.i))}</b>, mất ${Math.round(bad.x.loss)}% cơ hội thắng.`:'Không có sai lầm lớn nào.'); G=G0; mood=!M.known||won===M.mine?'happy':won?'sad':'calm'; }
@@ -4095,6 +4098,16 @@ $('moves').onclick=e=>{ const b=e.target.closest('button'); if(b){ stop(); scrol
 $('chart').onclick=e=>{ leave(); const r=$('chart').getBoundingClientRect(), i=Math.round((e.clientX-r.left)/r.width*G.mv.length); show('play'); go(i); };
 addEventListener('keydown',e=>{ if(document.body.dataset.view!=='play'||$('cfg').open||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; const t={ArrowLeft:ply-1,ArrowRight:ply+1,Home:0,End:1e9}[e.key]; if(t!==undefined){ e.preventDefault(); stop(); go(t); } });
 document.addEventListener('gesturestart',e=>e.preventDefault());   // Safari trên iPhone bỏ qua user-scalable=no
+// iPhone vẫn phóng to khi chạm đúp: chặn cú chạm thứ hai ở gần chỗ cũ, rồi tự bấm nút thay cho cú chạm bị chặn
+let tap0={t:0,x:0,y:0}, down=null;
+document.addEventListener('touchstart',e=>{ const t=e.touches[0]; down=e.touches.length===1?{x:t.clientX,y:t.clientY}:null; },{passive:true});
+document.addEventListener('touchend',e=>{ const t=e.changedTouches[0], near=p=>Math.hypot(t.clientX-p.x,t.clientY-p.y);
+  if(!down||e.touches.length||near(down)>12){ tap0.t=0; return; }
+  const twice=e.timeStamp-tap0.t<500&&near(tap0)<60; tap0={t:e.timeStamp,x:t.clientX,y:t.clientY};
+  if(!twice||!e.cancelable||e.target.closest('input:not([type=checkbox]),textarea,select')) return;
+  e.preventDefault(); e.target.closest('button,summary,a,label')?.click();
+},{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault());
 const ro=new ResizeObserver(chart); ro.observe($('chart'));
 /* ---- Khởi động ---- */
 $('user').value=store.get('cr-user')||''; $('depth').value=store.get('cr-depth')||'15'; $('arrow').checked=store.get('cr-arrow')??true; $('arrow').onchange=()=>{ store.set('cr-arrow',$('arrow').checked); if(G) draw(); };

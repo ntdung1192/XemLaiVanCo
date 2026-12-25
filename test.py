@@ -34,6 +34,10 @@ with sync_playwright() as p:
     assert 'Ván này bạn thua' in pg.inner_text('#says') and '3... Nf6' in pg.inner_text('#says'),pg.inner_text('#says')
     assert T("G.cls.map(c=>c.k).join()").endswith('blun,best') and T('G.cls[0].k')=='book',T("G.cls.map(c=>c.k).join()")
     pg.click('#more'); assert 'Khai cuộc' in pg.inner_text('#sum')
+    # bấm vào từng giai đoạn để xem độ chính xác
+    assert pg.locator('#phase .sub').count()==0; pg.locator('#phase tr').nth(0).locator('td').first.click(); assert pg.locator('#phase .sub').count()==1
+    x=pg.locator('#phase .sub span').all_inner_texts(); y=pg.locator('#sum .acc span').all_inner_texts(); assert x==y,(x,y)   # ván ngắn chỉ có khai cuộc nên bằng độ chính xác cả ván
+    pg.click('#phase [data-ph="2"]'); assert 'ván chưa tới đây' in pg.inner_text('#phase') and pg.locator('#phase .sub').count()==2; pg.click('#phase [data-ph="2"]'); assert pg.locator('#phase .sub').count()==1
     # xem lại
     pg.click('#start'); assert view()=='play'
     for i in range(6): pg.click('#aGo')
@@ -57,6 +61,16 @@ with sync_playwright() as p:
     assert seen==[1,1,1,1,2,1,1,1,1,2,2,2],seen
     assert pg.evaluate("document.querySelectorAll('#men use').length")==30
     assert pg.evaluate(f"(()=>{{document.getElementById('prev').click();return {moving}}})()")==2
+    # chạm đúp trên điện thoại: cú thứ hai bị chặn (không phóng to) nhưng nút vẫn ăn đủ số lần bấm
+    pg.evaluate("window.N=[];document.addEventListener('touchend',e=>N.push(e.defaultPrevented))")
+    T('go(0)'); r=pg.locator('#next').bounding_box()
+    for i in range(5): pg.touchscreen.tap(r['x']+20,r['y']+20)
+    pg.wait_for_timeout(400); assert T('ply')==5 and pg.evaluate('N')==[False,True,True,True,True],(T('ply'),pg.evaluate('N'))
+    pg.wait_for_timeout(600); pg.evaluate('N.length=0'); T('go(2)'); r=pg.locator('#board').bounding_box(); z=r['width']/8
+    for i in range(2): pg.touchscreen.tap(r['x']+z*4.5,r['y']+z*4.5)   # chạm đúp vào quân: chọn rồi bỏ chọn
+    pg.wait_for_timeout(200); assert pg.evaluate('N')==[False,True] and T('sel===null&&main===null&&ply===2')
+    pg.touchscreen.tap(r['x']+z*1.5,r['y']+z*7.5); pg.touchscreen.tap(r['x']+z*2.5,r['y']+z*5.5); pg.wait_for_timeout(300); assert T('!!main&&ply===3')   # chọn quân rồi chạm nhanh ô đến
+    T('leave()'); pg.wait_for_timeout(600)
     # chạm và kéo quân để thử nước khác
     def pt(q):
         r=pg.evaluate("(()=>{const r=document.getElementById('board').getBoundingClientRect();return [r.left,r.top,r.width/8]})()"); x,y=ord(q[0])-97,8-int(q[1]); return r[0]+(x+.5)*r[2],r[1]+(y+.5)*r[2]
@@ -72,9 +86,9 @@ with sync_playwright() as p:
     T("load('[SetUp \"1\"]\\n[FEN \"8/P6k/8/8/8/8/8/K7 w - - 0 1\"]\\n\\n1. Kb2 Kg6 *')"); ready(); tap('a7'); tap('a8'); pg.click('#promo [data-p=r]'); ok(1); assert T("G.mv[0].san")=='a8=R'
     # tỉ lệ: bàn cờ vuông, không tràn ngang, nút bấm nằm trọn trong màn hình đầu
     T("load(SAMPLE)"); ready(); T('go(20)')
-    for w,h in [(320,568),(360,640),(375,667),(390,844),(412,915),(768,1024),(740,360),(844,390),(1280,800)]:
+    for w,h in [(320,568),(360,640),(375,553),(375,667),(390,664),(390,844),(412,915),(768,1024),(740,360),(844,390),(1280,800)]:
         for v in ('pick','sum','play'):
             pg.set_viewport_size({'width':w,'height':h}); T(f"show('{v}')"); pg.wait_for_timeout(120); assert pg.evaluate('document.documentElement.scrollWidth')<=w,(w,h,v)
         r=pg.evaluate("(()=>{scrollTo(0,0);const b=document.getElementById('board').getBoundingClientRect(),a=document.getElementById('acts').getBoundingClientRect(),q=document.querySelector('#coach .bub').getBoundingClientRect();return [b.width,b.height,b.bottom,a.bottom,q.top,q.bottom].map(Math.round)})()")
-        print(w,h,r); assert abs(r[0]-r[1])<=1 and r[2]<=h+1 and r[3]<=h+1 and r[4]>=0; pg.screenshot(path=f'/tmp/w{w}.png')
+        print(w,h,r); assert abs(r[0]-r[1])<=1 and r[2]<=h+1 and r[3]<=h+1 and r[4]>=0 and (w>=600 or r[0]==w); pg.screenshot(path=f'/tmp/w{w}x{h}.png')
     print('errs',errs); assert not errs; b.close()
