@@ -1,4 +1,3 @@
-import time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 # bản sao có thêm cửa T(...) để kiểm tra biến bên trong
@@ -12,69 +11,70 @@ PGN='''[Event "Live Chess"]
 
 1. e4 {[%clk 0:09:58]} 1... e5 {[%clk 0:09:55]} 2. Bc4 {[%clk 0:09:50]} 2... Nc6 {[%clk 0:09:50]} 3. Qh5 {[%clk 0:09:40]} 3... Nf6 {[%clk 0:09:30]} 4. Qxf7# {[%clk 0:09:30]} 1-0'''
 with sync_playwright() as p:
-    b=p.chromium.launch(); pg=b.new_page(viewport={'width':390,'height':844}); errs=[]
+    b=p.chromium.launch(); c=b.new_context(viewport={'width':390,'height':760},has_touch=True); pg=c.new_page(); errs=[]
     pg.on('pageerror',lambda e:errs.append(str(e)))
     H={'access-control-allow-origin':'*'}
-    game=lambda r:{'rules':r,'pgn':PGN,'end_time':1766600000,'white':{'username':'alice','rating':800,'result':'win'},'black':{'username':'<b>bob','rating':812,'result':'checkmated'}}
+    game=lambda r:{'rules':r,'pgn':PGN,'end_time':1766600000,'white':{'username':'<b>alice','rating':800,'result':'win'},'black':{'username':'bob','rating':812,'result':'checkmated'}}
     def api(rt):
         u=rt.request.url
         if 'nobody' in u: return rt.fulfill(status=404,json={},headers=H)
         if u.endswith('archives'): return rt.fulfill(json={'archives':['https://api.chess.com/pub/player/bob/games/2026/11','https://api.chess.com/pub/player/bob/games/2026/12']},headers=H)
         rt.fulfill(json={'games':[game('chess'),game('chess960')]},headers=H)
     pg.route('https://api.chess.com/**',api); pg.route('https://fonts.*/**',lambda r:r.abort())
-    pg.goto(SRC.as_uri()); t=time.time()
-    pg.wait_for_selector('#prog',state='hidden',timeout=120000); print('sample',round(time.time()-t,1),'s'); print(pg.inner_text('#sum'))
-    pg.click('#err'); print(pg.inner_text('#tell')); pg.screenshot(path='/tmp/m1.png',full_page=True)
-    pg.set_viewport_size({'width':1280,'height':800}); pg.screenshot(path='/tmp/d1.png')
-    pg.set_viewport_size({'width':390,'height':844})
-    pg.fill('#user','nobody'); pg.click('#uform button'); pg.wait_for_timeout(300); print(pg.inner_text('#msg'))
-    pg.fill('#user','bob' ); pg.click('#uform button'); pg.wait_for_selector('#games button'); print(pg.inner_text('#games'),pg.inner_text('#month'))
-    pg.click('#games button'); pg.wait_for_selector('#prog',state='hidden',timeout=60000); print(pg.inner_text('#sum'))
-    for i in range(7):
-        pg.click('#next')
-        if i>=4: print('--',pg.inner_text('#tell'),'|',pg.inner_text('#score'))
-    assert pg.locator('#moves svg.ic').count()==7 and pg.locator('#moves [aria-label="Sai nghiêm trọng"]').count()==1
-    pg.reload(); assert pg.is_hidden('#prog'); print('restored',pg.inner_text('#pTop'))
-    pg.screenshot(path='/tmp/m0.png'); pg.click('#again'); pg.click('#pbox summary'); pg.fill('#pgn','rác'); pg.click('#pform button'); print(pg.inner_text('#msg'))
-    pg.reload()
-    for i in range(6): pg.click('#next')
+    T=lambda x: pg.evaluate('x=>window.T(x)',x)
+    ready=lambda: pg.wait_for_function("T('!pool.length&&!main&&G.cls.filter(Boolean).length===G.mv.length')",timeout=120000)
+    view=lambda: pg.evaluate('document.body.dataset.view')
+    pg.goto(SRC.as_uri()); assert view()=='pick'
+    # tìm ván
+    pg.fill('#user','nobody'); pg.click('#uform button'); pg.wait_for_function("document.getElementById('msg').textContent.includes('Không tìm thấy')")
+    pg.fill('#user','bob'); pg.click('#uform button'); pg.wait_for_selector('#games button'); assert pg.locator('#games button').count()==1 and '<b>alice' in pg.inner_text('#games')
+    pg.click('#pbox summary'); pg.fill('#pgn','rác'); pg.click('#pform button'); assert 'Không đọc được PGN' in pg.inner_text('#msg')
+    # tổng kết: đúng màu quân, đúng ván thua
+    pg.click('#games button'); ready(); assert pg.evaluate('scrollY')==0; assert view()=='sum' and T('G.mine')=='b' and T('flip')
+    assert 'Ván này bạn thua' in pg.inner_text('#says') and '3... Nf6' in pg.inner_text('#says'),pg.inner_text('#says')
+    assert T("G.cls.map(c=>c.k).join()").endswith('blun,best') and T('G.cls[0].k')=='book',T("G.cls.map(c=>c.k).join()")
+    pg.click('#more'); assert 'Khai cuộc' in pg.inner_text('#sum')
+    # xem lại
+    pg.click('#start'); assert view()=='play'
+    for i in range(6): pg.click('#aGo')
+    x=pg.inner_text('#say2'); assert 'là sai lầm nghiêm trọng' in x and 'Đối thủ có thể đáp Qxf7#' in x,x
     x=pg.inner_text('#tell'); assert 'Nước này:' in x and 'Nên đi' in x and 'Vì sao chưa tốt' in x,x
+    assert pg.locator('#marks .arrow').count()==2
+    pg.click('#gear'); pg.uncheck('#arrow'); pg.click('#ok'); assert pg.locator('#marks .arrow').count()==1
+    pg.click('#gear'); pg.check('#arrow'); pg.click('#ok')
+    ok=lambda n: pg.wait_for_function(f"T('!!G.cls[{n-1}]&&ply==={n}')",timeout=30000)
+    pg.click('#aBest'); ok(6); assert T('!!main') and T('G.cls[5].k') in ('best','great') and pg.inner_text('#aGo')=='Quay lại ván'
+    pg.click('#aGo'); assert T('main===null&&ply===6&&G.mv.length===7')
+    pg.click('#aTry'); assert T('quest===5&&ply===5') and 'Tìm nước tốt hơn' in pg.inner_text('#say2') and pg.locator('#marks .arrow').count()==0
+    T("play('g7','g6')"); ok(6); assert T('!BAD.includes(G.cls[5].k)'); pg.click('#aTry'); assert T('quest===5&&main===null'); T("play('a7','a6')"); ok(6); assert T('BAD.includes(G.cls[5].k)'); pg.click('#aGo'); assert T('ply===6&&main===null')
+    T('go(2)'); n=T('G.mv.length'); pg.click('#aShow'); pg.wait_for_function("T('!!main&&ply===G.mv.length')",timeout=15000); pg.click('#aGo'); assert T('ply===2&&G.mv.length')==n
+    T('go(9)'); pg.click('#aGo'); assert view()=='sum'; pg.go_back(); assert view()=='play'; pg.click('#back'); pg.click('#back'); assert view()=='pick'
+    pg.reload(); assert T('G.pgn.includes("alice")&&pool.length===0')          # ván cũ mở lại không phải chấm lại
     # hiệu ứng: đi tới, đi lùi, ăn quân, nhập thành, bắt Tốt qua đường
-    pg.click('#again'); pg.evaluate("document.getElementById('pbox').open=true"); pg.fill('#pgn','1. e4 Nf6 2. e5 d5 3. exd6 e5 4. Nf3 Nc6 5. Bc4 Bxd6 6. O-O O-O'); pg.click('#pform button'); pg.wait_for_selector('#prog',state='hidden',timeout=60000)
+    T("load('1. e4 Nf6 2. e5 d5 3. exd6 e5 4. Nf3 Nc6 5. Bc4 Bxd6 6. O-O O-O');show('play')"); ready()
     moving="[...document.querySelectorAll('#men use')].filter(e=>e.getAnimations().length).length"; seen=[]
     for i in range(12): seen.append(pg.evaluate(f"(()=>{{document.getElementById('next').click();return {moving}}})()")); pg.wait_for_timeout(260)
     assert seen==[1,1,1,1,2,1,1,1,1,2,2,2],seen
-    assert pg.evaluate("document.querySelectorAll('#men use').length")==30   # quân bị ăn đã biến mất
+    assert pg.evaluate("document.querySelectorAll('#men use').length")==30
     assert pg.evaluate(f"(()=>{{document.getElementById('prev').click();return {moving}}})()")==2
-    # thử nước khác: chạm, kéo, chấm điểm, quay lại, phong cấp
-    T=lambda x: pg.evaluate('x=>window.T(x)',x)
-    def pt(q): 
-        r=pg.evaluate("(()=>{const r=document.getElementById('board').getBoundingClientRect();return [r.left,r.top,r.width/8]})()"); fl=T("flip"); x,y=ord(q[0])-97,8-int(q[1]); x,y=(7-x,7-y) if fl else (x,y); return r[0]+(x+.5)*r[2],r[1]+(y+.5)*r[2]
+    # chạm và kéo quân để thử nước khác
+    def pt(q):
+        r=pg.evaluate("(()=>{const r=document.getElementById('board').getBoundingClientRect();return [r.left,r.top,r.width/8]})()"); x,y=ord(q[0])-97,8-int(q[1]); return r[0]+(x+.5)*r[2],r[1]+(y+.5)*r[2]
     tap=lambda q: pg.mouse.click(*pt(q))
     def dragp(a,b): pg.mouse.move(*pt(a)); pg.mouse.down(); pg.mouse.move(*pt(b),steps=6); pg.mouse.up()
-    ok=lambda n: pg.wait_for_function(f"T('!!G.cls[{n-1}]&&ply==={n}')",timeout=30000)
-    T('scrollTo(0,0);go(2)'); pg.wait_for_timeout(300); keep=T("[G.mv.length,ply,JSON.stringify(G.ev)]"); old=T("G.mv.length")
+    T('go(2)'); pg.wait_for_timeout(300); keep=T("[G.mv.length,ply,JSON.stringify(G.ev)]")
     tap('e4'); assert pg.locator('#dots circle').count()==1; tap('e4'); assert pg.locator('#dots circle').count()==0
-    tap('b1'); tap('b5'); assert T('main===null')          # nước sai luật thì bỏ qua
-    tap('b1'); tap('c3'); ok(3); assert 'Đang thử' in pg.inner_text('#tell') and 'Nước này:' in pg.inner_text('#tell'); assert pg.inner_text('#err')=='Quay lại ván'
-    dragp('d7','d5'); ok(4); assert pg.locator('#moves .mine').count()==2; pg.screenshot(path='/tmp/try.png')
+    tap('b1'); tap('b5'); assert T('main===null')
+    tap('b1'); tap('c3'); ok(3); assert 'Đang thử' in pg.inner_text('#tell'); dragp('d7','d5'); ok(4); assert pg.locator('#moves .mine').count()==2
     pg.click('#prev'); pg.wait_for_timeout(250); tap('e7'); tap('e5'); ok(4); assert T("G.mv.map(m=>m.san).join(' ')")=='e4 Nf6 Nc3 e5'
-    pg.click('#err'); assert T("[G.mv.length,ply,JSON.stringify(G.ev)]")==keep and pg.inner_text('#err')=='Lỗi kế tiếp'
-    tap('e4'); tap('e5'); assert T('main===null&&ply===3')      # đúng nước trong ván thì đi tiếp trong ván
-    T("load('[SetUp \"1\"]\\n[FEN \"8/P6k/8/8/8/8/8/K7 w - - 0 1\"]\\n\\n1. Kb2 Kg6 *')"); pg.wait_for_selector('#prog',state='hidden',timeout=60000); tap('a7'); tap('a8'); pg.click('#promo [data-p=r]'); ok(1); assert T("G.mv[0].san")=='a8=R'
-    T("load('1. e4 Nf6 2. e5 d5')"); pg.wait_for_selector('#prog',state='hidden',timeout=60000)
-    pg.click('#moves button[data-i="3"]'); r=pg.evaluate("(()=>{const b=document.getElementById('board').getBoundingClientRect();return [b.top,b.bottom,innerHeight]})()"); assert r[0]>=0 and r[1]<=r[2],r   # bấm nước đi thì quay về bàn cờ
-    pg.wait_for_timeout(300); pg.evaluate('scrollTo(0,0)')
-    pg.click('#again'); pg.evaluate("document.getElementById('pbox').open=true"); pg.fill('#pgn',PGN); pg.click('#pform button'); pg.wait_for_selector('#prog',state='hidden',timeout=60000)
-    for i in range(6): pg.click('#next')
-    pg.wait_for_timeout(300)
-    before=pg.inner_html('#board'); key="[...document.querySelectorAll('#men use')].map(e=>e.dataset.sq+e.getAttribute('href')).sort().join()"; b0=pg.evaluate(key); pg.click('#peek'); assert pg.evaluate(key)!=b0; pg.click('#peek'); assert pg.evaluate(key)==b0
-    assert pg.locator('#marks .arrow').count()==2; pg.uncheck('#arrow'); assert pg.locator('#marks .arrow').count()==1; pg.check('#arrow')
-    pg.click('#tell > details > summary'); pg.click('#tell details details summary'); assert 'Qxf7#' in pg.inner_text('#tell details details'); pg.screenshot(path='/tmp/m2.png',full_page=True)
-    pg.click('#next'); assert 'chiếu hết' in pg.inner_text('#tell')
-    pg.screenshot(path='/tmp/m3.png')
-    for w,h in [(320,568),(360,740),(390,844),(412,915),(768,1024),(844,390),(1280,800)]:
-        pg.set_viewport_size({'width':w,'height':h}); pg.evaluate('scrollTo(0,0)'); r=pg.evaluate("(()=>{const b=document.getElementById('board').getBoundingClientRect(),n=document.getElementById('nav').getBoundingClientRect();return [b.width,b.height,b.bottom,n.top,document.documentElement.scrollWidth].map(Math.round)})()")
-        print(w,h,r); assert abs(r[0]-r[1])<=1 and r[4]<=w
-        pg.screenshot(path=f'/tmp/s{w}.png')
-    print('overflow',pg.evaluate('document.documentElement.scrollWidth'),'errs',errs); b.close()
+    pg.click('#aGo'); assert T("[G.mv.length,ply,JSON.stringify(G.ev)]")==keep
+    tap('e4'); tap('e5'); assert T('main===null&&ply===3')
+    T("load('[SetUp \"1\"]\\n[FEN \"8/P6k/8/8/8/8/8/K7 w - - 0 1\"]\\n\\n1. Kb2 Kg6 *')"); ready(); tap('a7'); tap('a8'); pg.click('#promo [data-p=r]'); ok(1); assert T("G.mv[0].san")=='a8=R'
+    # tỉ lệ: bàn cờ vuông, không tràn ngang, nút bấm nằm trọn trong màn hình đầu
+    T("load(SAMPLE)"); ready(); T('go(20)')
+    for w,h in [(320,568),(360,640),(375,667),(390,844),(412,915),(768,1024),(740,360),(844,390),(1280,800)]:
+        for v in ('pick','sum','play'):
+            pg.set_viewport_size({'width':w,'height':h}); T(f"show('{v}')"); pg.wait_for_timeout(120); assert pg.evaluate('document.documentElement.scrollWidth')<=w,(w,h,v)
+        r=pg.evaluate("(()=>{scrollTo(0,0);const b=document.getElementById('board').getBoundingClientRect(),a=document.getElementById('acts').getBoundingClientRect(),q=document.querySelector('#coach .bub').getBoundingClientRect();return [b.width,b.height,b.bottom,a.bottom,q.top,q.bottom].map(Math.round)})()")
+        print(w,h,r); assert abs(r[0]-r[1])<=1 and r[2]<=h+1 and r[3]<=h+1 and r[4]>=0; pg.screenshot(path=f'/tmp/w{w}.png')
+    print('errs',errs); assert not errs; b.close()
